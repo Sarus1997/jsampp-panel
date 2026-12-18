@@ -1,0 +1,1 @@
+document.getElementById('test').onclick=async()=>{const out=document.getElementById('out');try{const r=await fetch('/api/health');if(!r.ok)throw Error('HTTP '+r.status);out.textContent=JSON.stringify(await r.json(),null,2);}catch(e){out.textContent=e.message;}};

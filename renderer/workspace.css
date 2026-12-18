@@ -1,0 +1,10 @@
+.workspace-card{display:flex;align-items:center;gap:16px;padding:22px;margin:0 0 18px;border-radius:16px;border:1px solid #0a84ff36;background:linear-gradient(125deg,#0a84ff13,#0a84ff03);min-width:0}.workspace-mark{width:58px;height:58px;border-radius:15px;background:linear-gradient(155deg,#59b4ff,#0066dc);display:grid;place-items:center;color:white;font-size:32px;flex:none;box-shadow:0 4px 10px #007aff26}.workspace-copy{flex:1;min-width:0}.workspace-kicker{font-size:10px;letter-spacing:1.25px;font-weight:750;opacity:.65}.workspace-copy h2{font-size:22px;letter-spacing:-.6px;margin:4px 0}.workspace-copy p{font-size:12px;opacity:.75;margin:0;line-height:1.5}.workspace-card button{white-space:nowrap}.workspace-card .primary{padding:9px 16px}@media(max-width:700px){.workspace-card{gap:10px;padding:14px}.workspace-mark{width:42px;height:42px;font-size:23px}.workspace-copy h2{font-size:18px}.workspace-copy p{font-size:11px}}
+
+#comp-dialog {width:min(610px,92vw)}
+.runtime-tabs {display:flex; gap:4px; border-radius:10px; background:var(--fill); padding:4px}
+.runtime-tabs button {flex:1; box-shadow:none; border:0; background:transparent; min-height:32px}
+.runtime-tabs button[aria-pressed=true] {background:var(--surface); box-shadow:var(--card-shadow); color:var(--ink); font-weight:650}
+#maria-manager {display:grid; gap:14px}
+#maria-manager .comp-row, #maria-manager .acts {flex-wrap:wrap}
+#maria-manager .comp-picker select {width:100%}
+#comp-msg {overflow-wrap:anywhere}

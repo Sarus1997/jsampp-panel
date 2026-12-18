@@ -1,0 +1,78 @@
+.runtime-manager {
+  background: var(--surface-2, var(--surface));
+  padding: 14px;
+  color: inherit;
+  border: 1px solid var(--sep, var(--line));
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.runtime-manager .rt-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  margin: 6px 0;
+}
+.runtime-manager .rt-grow {
+  flex: 1;
+  min-width: 110px;
+}
+.runtime-manager p {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 3px 0;
+  overflow-wrap: anywhere;
+}
+.runtime-manager h4 {
+  font-weight: 600;
+  font-size: 13px;
+  margin: 14px 0 6px;
+}
+.runtime-manager .rt-item {
+  padding: 9px 0 3px;
+  border-top: 1px solid var(--sep, var(--line));
+}
+.runtime-manager .rt-download {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.runtime-manager :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+  width: auto;
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--field-border, var(--line));
+  background: var(--field, var(--surface));
+  border-radius: 7px;
+  padding: 6px;
+}
+.runtime-manager .rt-download :is(input, select) {
+  flex: 1 1 86px;
+}
+.runtime-manager .rt-download select:nth-child(2) {
+  flex: 2 1 166px;
+}
+.runtime-manager .rt-notice:not(:empty),
+.runtime-manager .rt-update {
+  background: var(--accent-tint, #0879ff11);
+  padding: 8px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+}
+.runtime-manager .rt-error,
+.runtime-manager button.danger {
+  color: var(--red, var(--err));
+}
+.runtime-manager button {
+  min-height: 30px;
+  white-space: normal;
+}
+.runtime-manager button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

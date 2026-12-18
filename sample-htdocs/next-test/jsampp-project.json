@@ -1,0 +1,25 @@
+{
+  "services": [
+    {
+      "role": "frontend",
+      "dir": "frontend",
+      "script": "dev",
+      "port": 3000,
+      "env": {},
+      "install": true
+    },
+    {
+      "role": "backend",
+      "dir": "backend",
+      "script": "dev",
+      "port": 4000,
+      "env": {},
+      "install": true
+    }
+  ],
+  "publicDir": "",
+  "spa": false,
+  "apiPrefix": "/api",
+  "mount": "path",
+  "keepPrefix": true
+}

@@ -1,0 +1,246 @@
+import { S, store, hashFor, enc } from '../core/state.js';
+import { t } from '../core/i18n.js';
+import { $, el, icon } from '../core/dom.js';
+import { api, getSchema } from '../core/api.js';
+import { goTab } from '../core/nav.js';
+
+const dbTablesCache = new Map();
+const dbLoading = new Set();
+const dbErrors = new Map();
+let filterTimer;
+let lastAutoDb = null;
+let lastAutoTableKey = null;
+
+function getOpenDbs() {
+  const saved = store.get('side_open_dbs', {});
+  return saved && typeof saved === 'object' ? { ...saved } : {};
+}
+
+function setDbOpen(dbName, isOpen) {
+  const map = getOpenDbs();
+  map[dbName] = isOpen;
+  store.set('side_open_dbs', map);
+}
+
+function getClosedGroups() {
+  const saved = store.get('side_closed_groups', {});
+  return saved && typeof saved === 'object' ? { ...saved } : {};
+}
+
+function toggleGroup(key) {
+  const map = getClosedGroups();
+  map[key] = !map[key];
+  store.set('side_closed_groups', map);
+  renderSide();
+}
+
+function ensureDbTables(dbName) {
+  if (dbLoading.has(dbName)) return;
+  dbLoading.add(dbName);
+  api('tables?db=' + enc(dbName))
+    .then((tbls) => {
+      dbTablesCache.set(dbName, Array.isArray(tbls) ? tbls : []);
+    })
+    .catch((e) => { dbErrors.set(dbName,e.message); })
+    .finally(() => {
+      dbLoading.delete(dbName);
+      renderSide();
+    });
+}
+
+function groupHeader(key, label, isClosed, extraBtn = null) {
+  return el('div', { class: 'grp grp-tog' + (isClosed ? ' collapsed' : '') },
+    el('button', {
+      type: 'button',
+      class: 'grp-btn',
+      'aria-expanded': String(!isClosed),
+      onclick: () => toggleGroup(key),
+    },
+      el('span', { class: 'grp-caret' }, isClosed ? '▸' : '▾'),
+      el('span', {}, label)),
+    extraBtn || null);
+}
+
+function dbItem(d, q, openDbs, openColsMap) {
+  const isCur = d.name === S.db;
+  const cachedTables = isCur ? S.tables : dbTablesCache.get(d.name);
+  const allTables = Array.isArray(cachedTables) ? cachedTables : [];
+  const tblMatches = allTables.filter((tb) => !q || tb.name.toLowerCase().includes(q));
+  const dbNameMatched = !q || d.name.toLowerCase().includes(q);
+
+  if (q && !dbNameMatched && !tblMatches.length) return null;
+
+  const hasExpandable = Number(d.tables) > 0 || allTables.length > 0;
+  const isOpen = hasExpandable && (q ? tblMatches.length > 0 : Boolean(openDbs[d.name]));
+  const isLoading = isOpen && !isCur && !dbTablesCache.has(d.name) && dbLoading.has(d.name);
+
+  if (isOpen && !isCur && !dbTablesCache.has(d.name) && !dbErrors.has(d.name)) {
+    ensureDbTables(d.name);
+  }
+
+  const activeCols = (isCur && S.table && S.schema?.db === S.db) ? S.schema.tables?.[S.table]?.columns : null;
+  const colKey = `${d.name}.${S.table}`;
+
+  return el('li', {},
+    el('div', { class: 'side-row' + (isCur && !S.table ? ' on' : '') },
+      hasExpandable ? el('button', {
+        type: 'button',
+        class: 'side-tog',
+        'aria-expanded': String(isOpen),
+        title: isOpen ? 'พับเก็บ' : 'กางออก',
+        onclick: (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!isOpen) dbErrors.delete(d.name);
+          setDbOpen(d.name, !isOpen);
+          renderSide();
+        },
+      }, isOpen ? '▾' : '▸') : null,
+      el('a', { href: hashFor(d.name), class: (isCur && !S.table ? 'on ' : '') + 'has-tog' },
+        el('span', { class: 'lbl' }, icon('db', 13), ' ', d.name),
+        el('small', {}, d.tables))),
+    isOpen ? el('ul', { class: 'tbls' },
+      dbErrors.has(d.name) && !isCur ? el('li',{},el('button',{class:'sm',title:dbErrors.get(d.name),onclick:()=>{dbErrors.delete(d.name);ensureDbTables(d.name);renderSide();}},t('retry'))) : isLoading
+        ? el('li', { class: 'muted' }, el('small', {}, '...'))
+        : tblMatches.map((tb) => {
+          const isCurTbl = isCur && tb.name === S.table;
+          const showColsToggle = isCurTbl && activeCols;
+          const isColsOpen = showColsToggle && openColsMap[colKey] !== false;
+
+          return el('li', {},
+            el('div', { class: 'side-row' + (isCurTbl ? ' on' : '') },
+              showColsToggle ? el('button', {
+                type: 'button',
+                class: 'side-tog',
+                'aria-expanded': String(isColsOpen),
+                title: isColsOpen ? 'พับเก็บ' : 'กางออก',
+                onclick: (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const next = { ...openColsMap, [colKey]: !isColsOpen };
+                  store.set('side_open_cols', next);
+                  renderSide();
+                },
+              }, isColsOpen ? '▾' : '▸') : null,
+              el('a', {
+                href: hashFor(d.name, tb.name),
+                class: (isCurTbl ? 'on ' : '') + (showColsToggle ? 'has-tog' : ''),
+              },
+                el('span', { class: 'lbl' }, icon(tb.type === 'view' ? 'view' : 'table', 12), ' ', tb.name),
+                el('small', {}, tb.type === 'view' ? 'view' : (tb.rows ?? '')))),
+            isColsOpen ? el('ul', { class: 'cols-tree' },
+              el('li', { class: 'cols-hdr' }, `${t('cols_hdr')} (${activeCols.length})`),
+              activeCols.map((c) => el('li', {},
+                el('a', {
+                  href: hashFor(d.name, tb.name),
+                  title: `${c.name} (${c.type})`,
+                  onclick: (e) => { e.preventDefault(); goTab(d.name, tb.name, 'structure'); },
+                },
+                  el('span', { class: 'lbl' }, icon('col', 11), ' ', c.name),
+                  c.key === 'PRI'
+                    ? el('span', { class: 'col-pk' }, 'PK')
+                    : el('small', {}, (c.dataType || c.type).split('(')[0]))))) : null);
+        })) : null);
+}
+
+export function renderSide() {
+  if (!S.auth.authenticated) return;
+  const filterValue = typeof S.sideFilter === 'string' ? S.sideFilter : '';
+  S.sideFilter = filterValue;
+  const q = filterValue.trim().toLowerCase();
+  const user = S.dbs.filter((d) => !d.system);
+  const sys = S.dbs.filter((d) => d.system);
+  const recent = store.get('recent', []).filter((r) => S.dbs.some((d) => d.name === r.db));
+
+  if (S.db) {
+    dbTablesCache.set(S.db, S.tables);
+    if (S.db !== lastAutoDb) {
+      lastAutoDb = S.db;
+      setDbOpen(S.db, true);
+    }
+  } else {
+    lastAutoDb = null;
+  }
+
+  const curTblKey = S.db && S.table ? `${S.db}.${S.table}` : null;
+  if (curTblKey && curTblKey !== lastAutoTableKey) {
+    lastAutoTableKey = curTblKey;
+    const colsMap = store.get('side_open_cols', {});
+    if (colsMap[curTblKey] === false) {
+      store.set('side_open_cols', { ...colsMap, [curTblKey]: true });
+    }
+  } else if (!curTblKey) {
+    lastAutoTableKey = null;
+  }
+
+  if (S.db && S.table && (!S.schema || S.schema.db !== S.db) && !S.schemaLoading) {
+    S.schemaLoading = true;
+    getSchema()
+      .then(() => { S.schemaLoading = false; renderSide(); })
+      .catch(() => { S.schemaLoading = false; });
+  }
+
+  const openDbs = getOpenDbs();
+  const openColsMap = store.get('side_open_cols', {});
+  const closedGroups = getClosedGroups();
+
+  const searchInp = el('input', {
+    class: 'side-search',
+    type: 'search',
+    name: 'side-filter',
+    autocomplete: 'off',
+    value: filterValue,
+    placeholder: t('side_filter'),
+    'aria-label': t('side_filter'),
+    oninput: (e) => {
+      S.sideFilter = typeof e.target?.value === 'string' ? e.target.value : '';
+      clearTimeout(filterTimer);
+      filterTimer = setTimeout(() => renderSide(), 120);
+    },
+  });
+
+  const userItems = user.map((d) => dbItem(d, q, openDbs, openColsMap)).filter(Boolean);
+  const sysItems = sys.map((d) => dbItem(d, q, openDbs, openColsMap)).filter(Boolean);
+
+  const recentClosed = !q && Boolean(closedGroups.recent);
+  const userClosed = !q && Boolean(closedGroups.user);
+  const sysClosed = !q && Boolean(closedGroups.sys);
+
+  const recentNodes = (!q && recent.length)
+    ? [
+      groupHeader('recent', t('side_recent'), recentClosed),
+      !recentClosed
+        ? el('ul', { class: 'dbs' }, recent.slice(0, 4).map((r) => el('li', {},
+          el('a', { href: hashFor(r.db, r.table), class: S.db === r.db && S.table === r.table ? 'on' : '' },
+            el('span', { class: 'lbl' }, icon('table', 12), ` ${r.db}.${r.table}`)))))
+        : null,
+    ].filter(Boolean)
+    : [];
+
+  const nodes = [
+    el('div', { class: 'brand' },
+      el('div', { class: 'brand-left' }, el('div', { class: 'brand-logo' }, 'JS'), el('strong', {}, 'DB Studio')),
+      el('span', { class: 'sub' }, 'MariaDB')),
+    searchInp,
+    el('a', { href: '#/', class: !S.db ? 'on' : '' }, el('span', { class: 'lbl' }, icon('server', 14), ' ', t('server'))),
+    ...recentNodes,
+    groupHeader('user', t('side_user_dbs'), userClosed, el('button', {
+      type: 'button',
+      class: 'side-btn',
+      onclick: (e) => { e.stopPropagation(); goTab(null, null, 'databases'); },
+    }, t('side_new'))),
+    !userClosed
+      ? el('ul', { class: 'dbs' }, userItems.length ? userItems : el('li', { class: 'muted' }, el('small', {}, q ? t('side_not_found') : t('side_none'))))
+      : null,
+    groupHeader('sys', t('side_sys_dbs'), sysClosed),
+    !sysClosed ? el('ul', { class: 'dbs sys' }, sysItems) : null,
+  ].filter(Boolean);
+
+  const side = $('#side'), old = side.querySelector('.side-search');
+  const focused = old && document.activeElement===old;
+  const pos = focused ? [old.selectionStart,old.selectionEnd] : null;
+  const scroll = side.scrollTop;
+  side.replaceChildren(...nodes);
+  if (focused) { searchInp.focus({preventScroll:true}); searchInp.setSelectionRange(...pos); }
+  side.scrollTop = scroll;
+}

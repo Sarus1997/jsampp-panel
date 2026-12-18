@@ -1,0 +1,95 @@
+**2.6.0** · [Windows build and runtime management guide (ไทย)](START-HERE.th.md) · Run `npm ci` then `npm run dist` on Windows x64. See Updates → Node.js for project defaults and downloads.
+
+> **v2.5.3 Project Portal:** [Next.js startup diagnostic and retry improvements](HOTFIX-2.5.3.th.md)
+
+> **v2.5.2 DB Studio:** [Light/Dark, motion, stability and SQL pagination](UPGRADE-2.5.2.th.md)
+
+> **v2.5.1 Hotfix:** แก้ปุ่ม Start/Stop เว็บเซิร์ฟเวอร์ค้าง — [วิธีอัปเกรดโดยไม่ทับข้อมูล](HOTFIX-2.5.1.th.md)
+
+> **v2.5.3 Distribution:** ดู [คู่มือ Packaging และ GitHub Releases](RELEASE-2.5.th.md) สำหรับคำสั่ง build ใหม่, online installer, ข้อมูลผู้ใช้ และข้อจำกัดก่อนเผยแพร่
+
+# JSAMPP — JavaScript web server + MariaDB + DB Admin (XAMPP style)
+
+**English** | [ภาษาไทย](README.th.md) | [2.3.0 upgrade and Project Portal guide (ไทย)](UPGRADE-2.3.th.md)
+
+**2.4.0:** [Workspace Tools upgrade guide (ไทย)](UPGRADE-2.4.th.md) — Node.js runtime manager, database backup schedules, local HTTPS, declarative plugins, scoped database provisioning and cross-platform test workflows.
+
+**2.3.0:** Open Project Portal from the desktop panel to discover and manage npm projects. DB Studio and the authenticated portal are served on a separate loopback control server (default `127.0.0.1:8081`). The legacy `/jsadmin/` URL redirects. See the upgrade guide for compatibility and migration details.
+
+A local development stack. It is not meant for production or public hosting.
+
+| Component | What it does |
+|---|---|
+| JS web server | Runs `.js .jhtml .mjs .ts .jsx .tsx` files in `htdocs` on every request, like PHP |
+| MariaDB | A real, portable SQL server |
+| DB Admin | Built-in database manager at `http://localhost:8080/jsadmin/` |
+
+## Quick start
+1. Install Node.js 18+.
+2. Double-click `Start-JSampp.bat` (Windows), `Start-JSampp.command` (macOS) or run `./start-jsampp.sh` (Linux). Or run `npm install` then `npm start`.
+3. Click **Install MariaDB** in the app (one-time download), or run `npm run setup` beforehand.
+4. Start the web server and MariaDB, then open DB Admin.
+
+Windows extras: `Start-JSampp-Hidden.vbs` starts without a console window, and `Create-Desktop-Shortcut.bat` adds a desktop icon.
+
+## Where your projects live
+**Data location:** when run from the program folder (`Start-JSampp.bat` or `npm start`), `htdocs/` and `mariadb/` live inside it, and existing data in `Documents/JSAdmin` is moved there automatically. Setup.exe installs keep using `Documents/JSAdmin`.
+
+Setup.exe installs: `Documents/JSAdmin/htdocs/` (with OneDrive it may be under `OneDrive/Documents`). The folder and sample files are created by the Windows installer and on app start. A folder that already has files is left untouched. Use **Change folder** in the app to use another location.
+
+Managed npm/static projects use the Project Portal, usually with their own `.localhost` hostname; legacy JSampp scripts keep the previous path routing. An optional `jsadmin.json` in it changes how it is served:
+
+| `jsadmin.json` | Behaviour |
+|---|---|
+| none | Scripts run on each request |
+| `{ "mode": "static" }` | Files are served as is; `/about` opens `about.html` |
+| `{ "mode": "static", "spa": true }` | Unknown routes return `index.html` (React, Vue, Svelte) |
+| `{ "proxy": "http://localhost:3000" }` | Forwards to your own server, including WebSocket/HMR. Add `"keepPrefix": true` to keep the folder name in the path |
+
+## Scripting
+`echo`, `$_GET`, `$_POST`, `$_SERVER`, `header()`, `status()` and `mariadb` are available. `.ts/.tsx/.jsx/.mjs` files can `export default async ({ mariadb }) => ...`. JSX renders to an HTML string (it is not React).
+
+```js
+const shop = mariadb.use('shop');
+const rows = await shop.query('SELECT * FROM products WHERE price > ?', [20]);
+```
+Always use `?` placeholders. See `sample-htdocs/` for examples; `sample-htdocs/shop/` shows how to keep logic in `lib/` so it also runs outside JSAMPP.
+
+## DB Admin
+- **Server:** databases, users and privileges, running processes, variables.
+- **Database:** search all tables, ER diagram, views, routines, triggers, events, import and export (SQL, CSV, JSON, XML, gzip).
+- **Table:** browse and edit rows, BLOB upload, CSV import, columns, indexes, foreign keys, maintenance.
+- **SQL editor:** multiple statements, history, bookmarks, autocomplete, EXPLAIN.
+
+First login is `root` / `root`; you must then set a new password (8+ characters). The ER diagram is view-only.
+
+## MariaDB
+- Listens on `127.0.0.1:3306` (port adjustable). The root password is random; copy it from the app for HeidiSQL or DBeaver.
+- Data is in `mariadb/data`. To back up, export from DB Admin, or stop MariaDB and copy the folder.
+- In-app updates install the new version beside the old one, back up data before a series upgrade, and roll back if it fails to start.
+- Automatic install supports Windows x64 and Linux x64. Elsewhere, install MariaDB yourself and set `"mariadbBasedir"` in `settings.json`.
+
+## Memory (RAM)
+Close the app, then edit `"memoryProfile"` in `settings.json` (Windows: `%APPDATA%\JSampp Panel\`).
+
+| Value | Buffer pool | Max connections |
+|---|---|---|
+| `low` | 64 MB | 20 |
+| `normal` | 128 MB | 60 |
+| `high` | 512 MB | 150 |
+
+The default, `auto`, picks `low` below 6 GB of system RAM and `normal` otherwise. The web server caps POST bodies at 10 MB and its compiled-code cache at 200 files.
+
+## Security
+The web server and MariaDB listen on localhost only, and requests with a non-local Host name are rejected. Scripts in `htdocs` have full access to your files and database, so run only code you trust. Details: [SECURITY.md](SECURITY.md) (Thai).
+
+## Building installers
+`npm run setup` (optional, bundles MariaDB), then `npm run dist` (Windows), `npm run dist:mac` or `npm run dist:linux`. Output goes to `dist/`.
+
+## Troubleshooting
+- **Electron failed to install correctly:** delete `node_modules/electron`, then run `npm install electron --foreground-scripts`.
+- **Port 3306 in use** (XAMPP, MySQL): change the MariaDB port in the app.
+- **DB Admin cannot connect:** start MariaDB first, then retry.
+
+## Themes
+Eight themes and three animation levels, under Settings. To edit colours, change `SKINS` in `scripts/gen-themes.js` and run `npm run themes`.

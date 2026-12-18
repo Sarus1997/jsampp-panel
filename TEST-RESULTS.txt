@@ -1,0 +1,85 @@
+JSampp Panel 2.6.0 | 2026-12-18
+Host Linux x64, Node.js 24.24.0, Electron 44.12.2
+
+PASS   npm ci (400 packages, dependency deprecation warnings)
+PASS   npm run release:check
+PASS   JavaScript syntax checks
+PASS   npm run test:electron (headless)
+PASS   npm run dist:core (Linux AppImage)
+PASS   Windows x64 archive downloads and SHA-256 via npm run verify:win
+Checking mariadb-11.8.10-winx64.zip
+SHA-256 OK mariadb-11.8.10-winx64.zip 05d04b46763ea3dc9111bfc82dc061e0a158c682a73d31ba34b13f2653c88d17
+Checking node-v22.24.0-win-x64.zip
+SHA-256 OK node-v22.24.0-win-x64.zip 4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366
+
+PASS   Linux x64 Node.js 22.24.0 installation and npm 10.9.9 execution
+PASS   Linux x64 MariaDB 11.8.10 download via MariaDB REST mirror, SHA-256,
+       extraction, initialization, SELECT VERSION(), 1 AS ok, normal shutdown.
+       JSAMPP_MARIADB_TCP_ONLY=1 was used because Unix sockets are unavailable.
+PASS   Linux electron-builder directory package with verified runtimes staged
+       locally. Packaged smoke exercised Node, npm, MariaDB SELECT 1 and Portal.
+PASS   Electron UI actions with simulated release and installed-version data.
+NOT RUN  Native Windows NSIS build, installed EXE and Windows services.
+NOT RUN  macOS build and Next.js end-to-end suite.
+
+> node --test tests/*.test.js
+
+▶ DB Studio preferences, API errors and stale schema responses
+  ✔ inherited dark-only skin cannot block explicit Light (1.602638ms)
+  ✔ system preference follows OS, paper switches to light, invalid values fall back (0.406924ms)
+  ✔ malformed URL hash does not throw (4.419558ms)
+  ✔ network and non-JSON responses are visible errors; reads have timeout, writes do not (2.113118ms)
+  ✔ schema requests deduplicate and an older database response cannot overwrite active schema (1.63718ms)
+  ✔ refresh from a prior database does not overwrite active table list (0.480324ms)
+✔ DB Studio preferences, API errors and stale schema responses (25.321501ms)
+✔ large SQL result paginates DOM rows without dropping export data (17.865531ms)
+✔ backup schedule, retention, failed dump cleanup and no overlap (8.940909ms)
+✔ runtime rejects unsafe versions and mismatching official checksum (2.533753ms)
+✔ plugin manifest validation, enable, create, uninstall, traversal rejection (3.345908ms)
+✔ HTTPS with trusted local CA, correct hostname, redirect scheme and admin isolation (202.893377ms)
+✔ database provisioning uses scoped non-root account and saves service env (4.855144ms)
+✔ new control APIs reject unauthenticated and cross-origin requests (35.202377ms)
+✔ verified archive installation and per-service managed runtime execution (POSIX fixture) (949.321717ms)
+✔ backup dump subprocess streams gzip (POSIX fake client) (8.827988ms)
+✔ Next engine diagnostics evaluate supported simple minimum versions (2.077494ms)
+✔ partial Next installation is repaired, exit logs preserved and retry starts (1818.515348ms)
+✔ incompatible runtime or disabled dependency install fails before starting a Next service (109.078975ms)
+✔ first launch seeds once and preserves existing projects and database (10.09495ms)
+✔ settings writes preserve valid JSON (2.565701ms)
+✔ stable release checker validates repository and ignores prereleases (1.5972ms)
+✔ managed runtime auto resolves bundled fallback, explicit system stays system (4.363903ms)
+✔ online bootstrap pins GitHub tag and checks SHA-256 before execution (5.46221ms)
+✔ web root cannot expose workspace data or private runtime directories (5.860371ms)
+✔ web Start/Stop/Start remains clickable over repeated cycles (7.690101ms)
+✔ failed start and thrown IPC error both allow retry (2.652802ms)
+✔ Start All preserves edited ports and blocks concurrent web actions (2.74391ms)
+✔ external portal start/stop transition locks and unlocks controls (1.273862ms)
+✔ state refresh failure after unsuccessful operation does not leave local busy lock (1.0342ms)
+✔ Windows MariaDB 11.8.10 checks the package manifest first and matches ./zip exactly (2.580984ms)
+✔ MariaDB checks the Linux package directory and supports release-wide manifests (1.015352ms)
+✔ official API fallback checks the exact version and package (0.876011ms)
+✔ missing MariaDB checksum stops before transfer and mismatch stops before extraction (7.669595ms)
+✔ MariaDB failed repair leaves the active tree, manifest and database unchanged (5.369671ms)
+✔ directory swap rolls back a failed manifest write (0.844133ms)
+✔ Node default persists, exact service pins win, and removing an overlay exposes its bundle (17.660398ms)
+✔ running auto services keep their original version protected after switching defaults (1.836436ms)
+✔ Node check filters incompatible builds and prereleases, compares numerically and caches (1.893216ms)
+✔ Node repair verifies hash, preserves the old runtime on failure and blocks concurrent writes (0.779586ms)
+✔ MariaDB switches sources only after transfer errors, keeping the requested package (0.187994ms)
+✔ Portal and desktop share the Node preference and version removal rules (52.4056ms)
+▶ project supervisor, routing, portal authentication and filesystem protection
+  ✔ detect split, combined and static (9.989982ms)
+  ✔ reject unauthorized portal and wrong host/origin (46.189412ms)
+  ✔ admin redirect, hidden files, symlink rejection, encoded separator rejection (17.541793ms)
+  ✔ explicit trust, one-click split start, front and API forwarding (631.77242ms)
+  ✔ combined project dedicated hostname and clean stop (1829.164498ms)
+  ✔ reject external working folder or invalid config (3.813793ms)
+✔ project supervisor, routing, portal authentication and filesystem protection (2605.896626ms)
+ℹ tests 49
+ℹ suites 0
+ℹ pass 49
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3900.243071

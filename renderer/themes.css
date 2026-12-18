@@ -1,0 +1,380 @@
+/* สร้างอัตโนมัติด้วย scripts/gen-themes.js — อย่าแก้ไฟล์นี้ตรงๆ แก้ที่ตารางสีในสคริปต์แล้วรันใหม่ */
+
+:root[data-skin="midnight"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0e1a;
+  --bar: rgba(10, 14, 26, 0.72);
+  --surface: #121933;
+  --surface-2: #1a2244;
+  --hover: rgba(232, 236, 255, 0.06);
+  --ink: #e8ecff;
+  --muted: rgba(232, 236, 255, 0.6);
+  --sep: rgba(232, 236, 255, 0.16);
+  --fill: rgba(232, 236, 255, 0.13);
+  --fill-strong: rgba(232, 236, 255, 0.22);
+  --field: #080b14;
+  --field-border: rgba(232, 236, 255, 0.22);
+  --bezel: #2f3657;
+  --bezel-border: rgba(232, 236, 255, 0.16);
+  --seg-thumb: #474e6d;
+  --card-shadow: 0 0 0 .5px rgba(232, 236, 255, 0.12), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --sheet-shadow: 0 0 0 .5px rgba(232, 236, 255, 0.2), 0 30px 80px rgba(0, 0, 0, 0.6);
+  --ok: #4ade80;
+  --warn: #fbbf24;
+  --err: #ff6b7a;
+  --err-bg: rgba(255, 107, 122, 0.14);
+  --log-bg: #060810;
+  --log-head: #171921;
+  --log-ink: #e5e5ea;
+  --amb-1: rgba(59, 76, 202, 0.38);
+  --amb-2: rgba(122, 79, 214, 0.34);
+  --amb-3: rgba(31, 122, 200, 0.3);
+}
+:root[data-skin="midnight"][data-accent="skin"][data-theme="dark"] {
+  --accent: #7c9cff;
+  --accent-hi: #a3b8ff;
+  --accent-ink: #0b0f14;
+  --accent-ring: rgba(124, 156, 255, 0.38);
+  --accent-tint: rgba(124, 156, 255, 0.13);
+}
+
+:root[data-skin="aurora"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #060a14;
+  --bar: rgba(6, 10, 20, 0.72);
+  --surface: rgba(15, 26, 43, 0.55);
+  --surface-2: rgba(22, 36, 58, 0.65);
+  --hover: rgba(238, 247, 255, 0.06);
+  --ink: #eef7ff;
+  --muted: rgba(238, 247, 255, 0.6);
+  --sep: rgba(238, 247, 255, 0.16);
+  --fill: rgba(238, 247, 255, 0.13);
+  --fill-strong: rgba(238, 247, 255, 0.22);
+  --field: #05080f;
+  --field-border: rgba(238, 247, 255, 0.22);
+  --bezel: #2c394e;
+  --bezel-border: rgba(238, 247, 255, 0.16);
+  --seg-thumb: #465265;
+  --card-shadow: 0 0 0 .5px rgba(238, 247, 255, 0.12), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --sheet-shadow: 0 0 0 .5px rgba(238, 247, 255, 0.2), 0 30px 80px rgba(0, 0, 0, 0.6);
+  --ok: #5eead4;
+  --warn: #fcd34d;
+  --err: #fb7185;
+  --err-bg: rgba(251, 113, 133, 0.14);
+  --log-bg: #04060c;
+  --log-head: #16171d;
+  --log-ink: #e5e5ea;
+  --amb-1: rgba(15, 183, 163, 0.38);
+  --amb-2: rgba(124, 92, 240, 0.34);
+  --amb-3: rgba(224, 72, 154, 0.3);
+}
+:root[data-skin="aurora"][data-accent="skin"][data-theme="dark"] {
+  --accent: #2dd4bf;
+  --accent-hi: #6ee7d6;
+  --accent-ink: #0b0f14;
+  --accent-ring: rgba(45, 212, 191, 0.38);
+  --accent-tint: rgba(45, 212, 191, 0.13);
+}
+
+:root[data-skin="terminal"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --bar: rgba(0, 0, 0, 0.72);
+  --surface: #06110c;
+  --surface-2: #0a1a13;
+  --hover: rgba(201, 255, 233, 0.06);
+  --ink: #c9ffe9;
+  --muted: rgba(201, 255, 233, 0.6);
+  --sep: rgba(201, 255, 233, 0.16);
+  --fill: rgba(201, 255, 233, 0.13);
+  --fill-strong: rgba(201, 255, 233, 0.22);
+  --field: #000000;
+  --field-border: rgba(201, 255, 233, 0.22);
+  --bezel: #1d3128;
+  --bezel-border: rgba(201, 255, 233, 0.16);
+  --seg-thumb: #344c42;
+  --card-shadow: 0 0 0 .5px rgba(201, 255, 233, 0.12), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --sheet-shadow: 0 0 0 .5px rgba(201, 255, 233, 0.2), 0 30px 80px rgba(0, 0, 0, 0.6);
+  --ok: #00ffaa;
+  --warn: #ffd166;
+  --err: #ff5c7a;
+  --err-bg: rgba(255, 92, 122, 0.14);
+  --log-bg: #000000;
+  --log-head: #121212;
+  --log-ink: #00ffaa;
+}
+:root[data-skin="terminal"][data-accent="skin"][data-theme="dark"] {
+  --accent: #00ffaa;
+  --accent-hi: #5dffc8;
+  --accent-ink: #0b0f14;
+  --accent-ring: rgba(0, 255, 170, 0.38);
+  --accent-tint: rgba(0, 255, 170, 0.1);
+}
+
+:root[data-skin="nord"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #dfe4ee;
+  --bar: rgba(223, 228, 238, 0.72);
+  --surface: #f2f4f9;
+  --surface-2: #e7ebf3;
+  --hover: rgba(46, 52, 64, 0.04);
+  --ink: #2e3440;
+  --muted: rgba(46, 52, 64, 0.6);
+  --sep: rgba(46, 52, 64, 0.13);
+  --fill: rgba(46, 52, 64, 0.08);
+  --fill-strong: rgba(46, 52, 64, 0.16);
+  --field: #fafbfd;
+  --field-border: rgba(46, 52, 64, 0.22);
+  --bezel: #f2f4f9;
+  --bezel-border: rgba(46, 52, 64, 0.2);
+  --seg-thumb: #f2f4f9;
+  --card-shadow: 0 0 0 .5px rgba(46, 52, 64, 0.1), 0 1px 3px rgba(0, 0, 0, 0.06);
+  --sheet-shadow: 0 0 0 .5px rgba(46, 52, 64, 0.2), 0 30px 80px rgba(0, 0, 0, 0.28);
+  --ok: #4f8a5b;
+  --warn: #b58a1f;
+  --err: #bf4a58;
+  --err-bg: rgba(191, 74, 88, 0.14);
+  --log-bg: #1c1c1e;
+  --log-head: #2c2c2e;
+  --log-ink: #e5e5ea;
+}
+:root[data-skin="nord"][data-accent="skin"][data-theme="light"] {
+  --accent: #5e81ac;
+  --accent-hi: #81a1c1;
+  --accent-ink: #0b0f14;
+  --accent-ring: rgba(94, 129, 172, 0.38);
+  --accent-tint: rgba(94, 129, 172, 0.13);
+}
+
+:root[data-skin="nord"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #2e3440;
+  --bar: rgba(46, 52, 64, 0.72);
+  --surface: #3b4252;
+  --surface-2: #434c5e;
+  --hover: rgba(236, 239, 244, 0.06);
+  --ink: #eceff4;
+  --muted: rgba(236, 239, 244, 0.6);
+  --sep: rgba(236, 239, 244, 0.16);
+  --fill: rgba(236, 239, 244, 0.13);
+  --fill-strong: rgba(236, 239, 244, 0.22);
+  --field: #232730;
+  --field-border: rgba(236, 239, 244, 0.22);
+  --bezel: #545c6d;
+  --bezel-border: rgba(236, 239, 244, 0.16);
+  --seg-thumb: #68707f;
+  --card-shadow: 0 0 0 .5px rgba(236, 239, 244, 0.12), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --sheet-shadow: 0 0 0 .5px rgba(236, 239, 244, 0.2), 0 30px 80px rgba(0, 0, 0, 0.6);
+  --ok: #a3be8c;
+  --warn: #ebcb8b;
+  --err: #d8707c;
+  --err-bg: rgba(216, 112, 124, 0.14);
+  --log-bg: #1c1f26;
+  --log-head: #2c2f35;
+  --log-ink: #e5e5ea;
+}
+:root[data-skin="nord"][data-accent="skin"][data-theme="dark"] {
+  --accent: #88c0d0;
+  --accent-hi: #a9d4df;
+  --accent-ink: #0b0f14;
+  --accent-ring: rgba(136, 192, 208, 0.38);
+  --accent-tint: rgba(136, 192, 208, 0.13);
+}
+
+:root[data-skin="dracula"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #282a36;
+  --bar: rgba(40, 42, 54, 0.72);
+  --surface: #343746;
+  --surface-2: #3d4052;
+  --hover: rgba(248, 248, 242, 0.06);
+  --ink: #f8f8f2;
+  --muted: rgba(248, 248, 242, 0.6);
+  --sep: rgba(248, 248, 242, 0.16);
+  --fill: rgba(248, 248, 242, 0.13);
+  --fill-strong: rgba(248, 248, 242, 0.22);
+  --field: #1e2029;
+  --field-border: rgba(248, 248, 242, 0.22);
+  --bezel: #505262;
+  --bezel-border: rgba(248, 248, 242, 0.16);
+  --seg-thumb: #666875;
+  --card-shadow: 0 0 0 .5px rgba(248, 248, 242, 0.12), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --sheet-shadow: 0 0 0 .5px rgba(248, 248, 242, 0.2), 0 30px 80px rgba(0, 0, 0, 0.6);
+  --ok: #50fa7b;
+  --warn: #f1fa8c;
+  --err: #ff5555;
+  --err-bg: rgba(255, 85, 85, 0.14);
+  --log-bg: #181920;
+  --log-head: #282930;
+  --log-ink: #e5e5ea;
+}
+:root[data-skin="dracula"][data-accent="skin"][data-theme="dark"] {
+  --accent: #bd93f9;
+  --accent-hi: #d6b8ff;
+  --accent-ink: #0b0f14;
+  --accent-ring: rgba(189, 147, 249, 0.38);
+  --accent-tint: rgba(189, 147, 249, 0.13);
+}
+
+:root[data-skin="sunset"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #fff3ea;
+  --bar: rgba(255, 243, 234, 0.72);
+  --surface: rgba(255, 255, 255, 0.66);
+  --surface-2: rgba(255, 248, 243, 0.76);
+  --hover: rgba(59, 31, 43, 0.04);
+  --ink: #3b1f2b;
+  --muted: rgba(59, 31, 43, 0.6);
+  --sep: rgba(59, 31, 43, 0.13);
+  --fill: rgba(59, 31, 43, 0.08);
+  --fill-strong: rgba(59, 31, 43, 0.16);
+  --field: #ffffff;
+  --field-border: rgba(59, 31, 43, 0.22);
+  --bezel: #ffffff;
+  --bezel-border: rgba(59, 31, 43, 0.2);
+  --seg-thumb: #ffffff;
+  --card-shadow: 0 0 0 .5px rgba(59, 31, 43, 0.1), 0 1px 3px rgba(0, 0, 0, 0.06);
+  --sheet-shadow: 0 0 0 .5px rgba(59, 31, 43, 0.2), 0 30px 80px rgba(0, 0, 0, 0.28);
+  --ok: #2f9e57;
+  --warn: #c27a0a;
+  --err: #d6264a;
+  --err-bg: rgba(214, 38, 74, 0.14);
+  --log-bg: #1c1c1e;
+  --log-head: #2c2c2e;
+  --log-ink: #e5e5ea;
+  --amb-1: rgba(255, 178, 122, 0.5);
+  --amb-2: rgba(255, 122, 168, 0.42);
+  --amb-3: rgba(255, 211, 110, 0.4);
+}
+:root[data-skin="sunset"][data-accent="skin"][data-theme="light"] {
+  --accent: #f0552d;
+  --accent-hi: #ff8a5c;
+  --accent-ink: #0b0f14;
+  --accent-ring: rgba(240, 85, 45, 0.38);
+  --accent-tint: rgba(240, 85, 45, 0.13);
+}
+
+:root[data-skin="sunset"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1c0f1a;
+  --bar: rgba(28, 15, 26, 0.72);
+  --surface: rgba(44, 24, 40, 0.6);
+  --surface-2: rgba(58, 32, 53, 0.7);
+  --hover: rgba(255, 238, 230, 0.06);
+  --ink: #ffeee6;
+  --muted: rgba(255, 238, 230, 0.6);
+  --sep: rgba(255, 238, 230, 0.16);
+  --fill: rgba(255, 238, 230, 0.13);
+  --fill-strong: rgba(255, 238, 230, 0.22);
+  --field: #150b14;
+  --field-border: rgba(255, 238, 230, 0.22);
+  --bezel: #4e3547;
+  --bezel-border: rgba(255, 238, 230, 0.16);
+  --seg-thumb: #654d5c;
+  --card-shadow: 0 0 0 .5px rgba(255, 238, 230, 0.12), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --sheet-shadow: 0 0 0 .5px rgba(255, 238, 230, 0.2), 0 30px 80px rgba(0, 0, 0, 0.6);
+  --ok: #6ee7a0;
+  --warn: #ffc069;
+  --err: #ff6b81;
+  --err-bg: rgba(255, 107, 129, 0.14);
+  --log-bg: #110910;
+  --log-head: #221a21;
+  --log-ink: #e5e5ea;
+  --amb-1: rgba(194, 65, 12, 0.38);
+  --amb-2: rgba(190, 24, 93, 0.34);
+  --amb-3: rgba(180, 83, 9, 0.3);
+}
+:root[data-skin="sunset"][data-accent="skin"][data-theme="dark"] {
+  --accent: #ff8a5c;
+  --accent-hi: #ffad8a;
+  --accent-ink: #0b0f14;
+  --accent-ring: rgba(255, 138, 92, 0.38);
+  --accent-tint: rgba(255, 138, 92, 0.13);
+}
+
+:root[data-skin="paper"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f6f1;
+  --bar: rgba(247, 246, 241, 0.72);
+  --surface: #ffffff;
+  --surface-2: #efede5;
+  --hover: rgba(17, 17, 17, 0.04);
+  --ink: #111111;
+  --muted: rgba(17, 17, 17, 0.72);
+  --sep: rgba(17, 17, 17, 0.4);
+  --fill: rgba(17, 17, 17, 0.08);
+  --fill-strong: rgba(17, 17, 17, 0.16);
+  --field: #ffffff;
+  --field-border: rgba(17, 17, 17, 0.55);
+  --bezel: #ffffff;
+  --bezel-border: rgba(17, 17, 17, 0.55);
+  --seg-thumb: #ffffff;
+  --card-shadow: 0 0 0 1px rgba(17, 17, 17, 0.75);
+  --sheet-shadow: 0 0 0 .5px rgba(17, 17, 17, 0.2), 0 30px 80px rgba(0, 0, 0, 0.28);
+  --ok: #146c2e;
+  --warn: #8a5300;
+  --err: #b3001b;
+  --err-bg: rgba(179, 0, 27, 0.14);
+  --log-bg: #1c1c1e;
+  --log-head: #2c2c2e;
+  --log-ink: #e5e5ea;
+}
+:root[data-skin="paper"][data-accent="skin"][data-theme="light"] {
+  --accent: #0b4fd6;
+  --accent-hi: #2f6df0;
+  --accent-ink: #ffffff;
+  --accent-ring: rgba(11, 79, 214, 0.38);
+  --accent-tint: rgba(11, 79, 214, 0.13);
+}
+
+/* ---------- ฟุ้งพื้นหลัง (Aurora / Sunset / Midnight) ---------- */
+:root[data-ambient="1"] body::before {
+  content: ""; position: fixed; inset: -25%; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(38% 38% at 18% 22%, var(--amb-1, transparent), transparent 72%),
+    radial-gradient(34% 34% at 82% 24%, var(--amb-2, transparent), transparent 72%),
+    radial-gradient(44% 44% at 52% 92%, var(--amb-3, transparent), transparent 72%);
+  filter: blur(36px);
+  animation: ambientDrift 30s ease-in-out infinite alternate;
+}
+:root[data-ambient="1"]:not(.window-active) body::before { animation-play-state: paused; }
+:root[data-ambient="1"] main, :root[data-ambient="1"] .titlebar { position: relative; z-index: 1; }
+:root[data-ambient="1"] .titlebar { z-index: 20; }
+@keyframes ambientDrift { from { transform: translate3d(-2%, -1%, 0) rotate(0deg) scale(1); } to { transform: translate3d(3%, 2%, 0) rotate(8deg) scale(1.12); } }
+
+/* กระจกฝ้า */
+:root[data-glass="1"] .group-card, :root[data-glass="1"] .install, :root[data-glass="1"] .sheet-group {
+  -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
+}
+:root[data-glass="1"] dialog.sheet { background: color-mix(in srgb, var(--surface-2) 88%, transparent); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); }
+
+/* Terminal */
+:root[data-skin="terminal"] body { font-family: ui-monospace, "JetBrains Mono", "Cascadia Mono", "SF Mono", Menlo, Consolas, "Noto Sans Thai", monospace; letter-spacing: -.01em; }
+:root[data-skin="terminal"] h1::before { content: "> "; color: var(--accent); }
+:root[data-skin="terminal"] h1::after { content: "_"; color: var(--accent); margin-left: 2px; animation: caret 1.05s steps(1) infinite; }
+:root[data-skin="terminal"] .group-card, :root[data-skin="terminal"] .log-wrap, :root[data-skin="terminal"] .install { border-radius: 4px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 10%, transparent); }
+:root[data-skin="terminal"] .lamp.on { box-shadow: 0 0 8px var(--accent); }
+:root[data-skin="terminal"] body::after { content: ""; position: fixed; inset: 0; z-index: 90; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 255, 170, .035) 0 1px, transparent 1px 3px); }
+@keyframes caret { 50% { opacity: 0; } }
+
+/* Paper */
+:root[data-skin="paper"] .group-card, :root[data-skin="paper"] .log-wrap, :root[data-skin="paper"] .install { border-radius: 6px; }
+:root[data-skin="paper"] button { border-width: 1px; }
+:root[data-skin="paper"] :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* สีตัวอักษรบนปุ่มหลักตามความสว่างของ accent */
+:root[data-skin] button.primary:not(.stop), :root[data-skin] .sheet-head .pill-btn { color: var(--accent-ink); }
+
+/* ตัวอย่างธีมในหน้าตั้งค่า */
+.skin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; padding: 12px 14px 14px; }
+.skin-card { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 8px; text-align: left; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--sep); min-height: 0; box-shadow: none; }
+.skin-card:hover:not(:disabled) { border-color: var(--accent); }
+.skin-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-ring); }
+.skin-card .pv { height: 46px; border-radius: 7px; position: relative; overflow: hidden; box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .18); }
+.skin-card .pv i { position: absolute; border-radius: 4px; }
+.skin-card .pv .a { left: 6px; right: 6px; top: 6px; height: 14px; }
+.skin-card .pv .b { left: 6px; width: 38%; bottom: 6px; height: 10px; }
+.skin-card .pv .c { right: 6px; width: 28%; bottom: 6px; height: 10px; }
+.skin-card b { font-size: 12px; font-weight: 600; line-height: 1.2; }
+.skin-card small { font-size: 10.5px; color: var(--muted); line-height: 1.25; }
+.skin-card .tag { position: absolute; top: 12px; right: 12px; font-size: 9.5px; font-weight: 600; padding: 1px 6px; border-radius: 99px; background: rgba(0, 0, 0, .45); color: #fff; }

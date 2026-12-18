@@ -1,0 +1,1 @@
+{"services":[{"role":"backend","dir":"backend","script":"start","port":24101,"env":{},"install":false}],"publicDir":"frontend","spa":true,"apiPrefix":"/api","mount":"host","keepPrefix":false}

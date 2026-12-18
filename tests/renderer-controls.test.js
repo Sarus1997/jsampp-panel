@@ -1,0 +1,126 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname,'../renderer/renderer.js'),'utf8');
+
+async function panel() {
+  const elements = new Map();
+  const el = id => {
+    if (!elements.has(id)) elements.set(id, {
+      disabled: false, value: '', textContent: '', hidden: false,
+      classList: { toggle() {} }, setAttribute() {}, matches() { return false; },
+      addEventListener(name, fn) { this[name] = fn; },
+    });
+    return elements.get(id);
+  };
+  const state = {
+    web: { running:false, port:8080, adminPort:8081, root:'/htdocs', transition:null },
+    mariadb: { installed:true, running:false, starting:false, port:3306, supported:true },
+    installing:false, update:null,
+  };
+  const calls = [];
+  let onStatus;
+  const publish = () => onStatus(structuredClone(state));
+  const api = {
+    getState: async () => structuredClone(state),
+    onLog() {}, onInstall() {}, onStatus(fn) { onStatus=fn; },
+    async startWeb(port) {
+      calls.push(['startWeb',port]); state.web.transition='starting'; publish();
+      await Promise.resolve();
+      state.web.running=true; state.web.port=Number(port); state.web.transition=null; publish();
+      return {ok:true};
+    },
+    async stopWeb() {
+      calls.push(['stopWeb']); state.web.transition='stopping'; publish();
+      await Promise.resolve();
+      state.web.running=false; state.web.transition=null; publish();
+      return {ok:true};
+    },
+    async startMaria(port) { calls.push(['startMaria',port]); state.mariadb.running=true; publish(); return {ok:true}; },
+    async stopMaria() { state.mariadb.running=false; publish(); return {ok:true}; },
+  };
+  vm.runInNewContext(source, {
+    window:{ api, t: k=>k, fmtUptime:()=>'', addEventListener(){} },
+    document:{getElementById:el, querySelectorAll:()=>[]},
+    setInterval(){},
+  });
+  await Promise.resolve();
+  const click = id => {
+    assert.equal(el(id).disabled,false,id+' should be enabled');
+    return el(id).click();
+  };
+  return {el,click,api,state,publish,calls};
+}
+
+test('web Start/Stop/Start remains clickable over repeated cycles', async () => {
+  const p = await panel();
+  for (let i=0;i<3;i++) {
+    await p.click('web-toggle');
+    assert.equal(p.el('web-toggle').textContent,'btnStop');
+    assert.equal(p.el('web-toggle').disabled,false);
+    await p.click('web-toggle');
+    assert.equal(p.el('web-toggle').textContent,'btnStart');
+    assert.equal(p.el('web-toggle').disabled,false);
+    assert.equal(p.el('web-port').disabled,false);
+  }
+  assert.equal(p.calls.length,6);
+});
+
+test('failed start and thrown IPC error both allow retry', async () => {
+  const p=await panel(), start=p.api.startWeb;
+  p.api.startWeb=async()=>({ok:false,error:'Address already in use'});
+  await p.click('web-toggle');
+  assert.equal(p.el('error').textContent,'Address already in use');
+  assert.equal(p.el('web-toggle').disabled,false);
+  p.api.startWeb=async()=>{throw Error('IPC error');};
+  await p.click('web-toggle');
+  assert.equal(p.el('error').textContent,'IPC error');
+  assert.equal(p.el('web-toggle').disabled,false);
+  p.api.startWeb=start;
+  await p.click('web-toggle');
+  assert.equal(p.state.web.running,true);
+});
+
+test('Start All preserves edited ports and blocks concurrent web actions', async () => {
+  const p=await panel();
+  p.el('web-port').value='9090'; p.el('maria-port').value='3307';
+  const pending=p.click('start-all');
+  assert.equal(p.el('web-toggle').disabled,true);
+  assert.equal(p.el('maria-toggle').disabled,true);
+  assert.equal(p.el('admin-port').disabled,true);
+  await p.el('web-toggle').click(); // even a synthetic event cannot bypass guard
+  await pending;
+  assert.deepEqual(p.calls,[['startWeb','9090'],['startMaria','3307']]);
+  await p.click('web-toggle');
+  await p.click('web-toggle');
+  await p.click('stop-all');
+  assert.equal(p.el('web-toggle').disabled,false);
+  assert.equal(p.el('maria-toggle').disabled,false);
+});
+
+test('external portal start/stop transition locks and unlocks controls', async () => {
+  const p=await panel();
+  p.state.web.transition='starting'; p.publish();
+  assert.equal(p.el('web-toggle').disabled,true);
+  assert.equal(p.el('start-all').disabled,true);
+  p.state.web.running=true; p.state.web.transition=null; p.publish();
+  assert.equal(p.el('web-toggle').disabled,false);
+  p.state.web.transition='stopping'; p.publish();
+  assert.equal(p.el('web-toggle').disabled,true);
+  p.state.web.running=false; p.state.web.transition=null; p.publish();
+  assert.equal(p.el('web-toggle').disabled,false);
+  assert.equal(p.el('web-open').disabled,true);
+});
+
+test('state refresh failure after unsuccessful operation does not leave local busy lock',async()=>{
+  const p=await panel();
+  p.api.startWeb=async()=>({ok:false,error:'Failed'});
+  p.api.getState=async()=>{throw Error('State unavailable');};
+  await p.click('web-toggle');
+  assert.equal(p.el('web-toggle').disabled,false);
+  assert.equal(p.el('start-all').disabled,false);
+  assert.equal(p.el('error').textContent,'State unavailable');
+});

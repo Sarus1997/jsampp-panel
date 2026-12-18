@@ -1,0 +1,144 @@
+name: Package and release JSampp
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows-x64
+            arch: x64
+          - os: macos-15
+            platform: macos-arm64
+            arch: arm64
+          - os: macos-15-intel
+            platform: macos-x64
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      JSAMPP_REPOSITORY: ${{ github.repository }}
+      JSAMPP_NODE_VERSION: ${{ vars.JSAMPP_NODE_VERSION || '22.24.0' }}
+      JSADMIN_MARIADB_VERSION: ${{ vars.JSAMPP_MARIADB_VERSION }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          architecture: ${{ matrix.arch }}
+          cache: npm
+      - run: npm ci
+      - run: npm run release:check
+      - run: npm test
+      - run: npm run test:electron
+      - name: Install NSIS compiler for verified bootstrapper
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+          if (!(Test-Path $compiler)) { choco install nsis -y --no-progress; if ($LASTEXITCODE -ne 0) { throw 'NSIS install failed' } }
+          if (!(Test-Path $compiler)) { throw 'NSIS compiler missing' }
+      - name: Windows offline and verified online installer
+        if: runner.os == 'Windows'
+        run: npm run dist:online
+        env:
+          CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
+      - name: macOS installer
+        if: runner.os == 'macOS'
+        run: npm run dist:mac
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - name: Install Windows package and run installed app smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist/JSampp-Offline-*.exe | Select-Object -First 1
+          if (!$setup) { throw 'Offline installer missing' }
+          $dest = Join-Path $env:RUNNER_TEMP 'JSamppInstall'
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S /D=$dest" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Install failed: $($p.ExitCode)" }
+          $exe = Join-Path $dest 'JSampp Panel.exe'
+          npm run test:packaged -- "$exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed app failed' }
+      - name: Mount DMG and test installed app
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mount="$RUNNER_TEMP/jsampp-mount"
+          mkdir -p "$mount"
+          dmg=$(find dist -maxdepth 1 -name '*.dmg' -print -quit)
+          test -n "$dmg"
+          hdiutil attach "$dmg" -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          ditto "$mount/JSampp Panel.app" "$RUNNER_TEMP/JSampp Panel.app"
+          npm run test:packaged -- "$RUNNER_TEMP/JSampp Panel.app/Contents/MacOS/JSampp Panel"
+      - name: Collect installers and web payload
+        shell: bash
+        run: node scripts/collect-release.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}
+          path: release-assets/*
+          if-no-files-found: error
+          compression-level: 0
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm test
+      - name: Disposable MariaDB
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mariadb-server mariadb-client
+          sudo systemctl start mariadb
+          sudo mariadb -e "CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY 'jsampp-ci-only'; ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY 'jsampp-ci-only'; GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; ALTER USER 'root'@'localhost' IDENTIFIED BY 'jsampp-ci-only';"
+      - run: npm run test:e2e
+        env:
+          JSAMPP_E2E_DISPOSABLE: 'yes'
+          JSAMPP_E2E_DB_PASSWORD: jsampp-ci-only
+          JSAMPP_E2E_DUMP: 'yes'
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [build, integration]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: assets
+          merge-multiple: true
+      - name: Checksums and draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cd assets
+          sha256sum -- * > SHA256SUMS.txt
+          # Draft by design: review signatures, licenses and install results before making public.
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "JSampp Workspace $TAG" --generate-notes ./*

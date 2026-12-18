@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="auto" data-accent="blue" data-log-size="md">
+
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JSampp Panel</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="macos.css">
+  <link rel="stylesheet" href="extras.css">
+  <link rel="stylesheet" href="themes.css">
+  <link rel="stylesheet" href="anim.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="../portal/runtime-manager.css">
+</head>
+
+<body>
+  <header class="titlebar">
+    <div class="traffic" role="group" aria-label="Window controls">
+      <button id="win-close" class="tl tl-close" type="button" aria-label="Close" tabindex="-1">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 3.6l4.8 4.8M8.4 3.6L3.6 8.4"/></svg></button>
+      <button id="win-min" class="tl tl-min" type="button" aria-label="Minimize" tabindex="-1">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6h6"/></svg></button>
+      <button id="win-max" class="tl tl-max" type="button" aria-label="Zoom" tabindex="-1">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.8 8.2V4.4a.6.6 0 0 1 .6-.6h3.8M8.2 3.8v3.8a.6.6 0 0 1-.6.6H3.8"/></svg></button>
+    </div>
+    <div class="title-center" aria-hidden="true"><img src="icon.png" alt=""><span>JSampp Panel</span></div>
+    <div class="top-actions">
+      <button id="update-btn" class="tool-btn" type="button" title="Updates">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M7.8 10.2L12 14.4l4.2-4.2M5 19h14" fill="none"/></svg>
+        <span data-i18n="updatesBtn">อัปเดต</span><i class="dot" id="update-dot" hidden></i>
+      </button>
+      <button id="theme-quick-btn" class="tool-btn" type="button" title="สลับโหมดสว่าง/มืด">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" class="fill"/></svg>
+        <span id="theme-quick-label" data-i18n="themeBtn">ธีม</span>
+      </button>
+      <button id="settings-btn" class="tool-btn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" fill="none"/><circle cx="15" cy="7" r="2.2" fill="none"/><circle cx="9" cy="17" r="2.2" fill="none"/></svg>
+        <span data-i18n="settingsBtn">ตั้งค่า</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="scroller">
+    <section class="hero">
+      <img class="app-badge" src="icon.png" alt="">
+      <div>
+        <h1>JSampp Panel</h1>
+        <p class="subtitle" data-i18n="appSubtitle">เว็บเซิร์ฟเวอร์ JavaScript + MariaDB + DB Admin</p>
+      </div>
+    </section>
+
+    <section class="workspace-card" aria-labelledby="workspace-title">
+      <div class="workspace-mark" aria-hidden="true">⌘</div><div class="workspace-copy"><span class="workspace-kicker">DEVELOPER WORKSPACE</span><h2 id="workspace-title">Project Portal</h2><p>ตรวจจับโปรเจกต์ใน htdocs · Start / Stop · Config · Logs</p></div><button id="portal-open" class="primary" type="button">เปิด Portal ↗</button>
+    </section>
+    <section id="install-card" class="module install" aria-labelledby="install-title" hidden>
+      <div class="tile tile-install"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.8L12 15.3l4.5-4.5M5 19.5h14"/></svg></div>
+      <div class="info">
+        <h2 id="install-title" data-i18n="installTitle">ติดตั้งส่วนประกอบ</h2>
+        <p id="install-text" class="muted"></p>
+        <progress id="install-bar" max="100" value="0" hidden></progress>
+      </div>
+      <button id="install-btn" class="primary" data-i18n="installBtn">ติดตั้ง MariaDB</button>
+    </section>
+
+    <section id="update-card" class="module install update" aria-live="polite" hidden>
+      <div class="tile tile-install"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.8L12 15.3l4.5-4.5M5 19.5h14"/></svg></div>
+      <div class="info">
+        <h2 id="update-title"></h2>
+        <p class="muted" data-i18n="updateCardText">อัปเดตโดยไม่ต้องลบแล้วติดตั้งใหม่</p>
+      </div>
+      <button id="update-more" data-i18n="updateCardMore">รายละเอียด</button>
+      <button id="update-now" class="primary" data-i18n="updateCardBtn">อัปเดตเลย</button>
+    </section>
+
+    <div class="group-wrap">
+    <div class="group-head">
+      <h3 class="group-label" data-i18n="servicesTitle">บริการ</h3>
+      <div class="group-actions">
+        <button id="start-all" class="ghost" type="button" data-i18n="startAll">เริ่มทั้งหมด</button>
+        <button id="stop-all" class="ghost" type="button" data-i18n="stopAll">หยุดทั้งหมด</button>
+      </div>
+    </div>
+    <section class="group-card" aria-label="บริการหลัก">
+      <section class="module" aria-labelledby="web-title">
+        <div class="tile tile-web"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c2.6 2.4 3.9 5.3 3.9 8.6s-1.3 6.200-3.900 8.600c-2.600-2.400-3.900-5.300-3.900-8.600s1.300-6.200 3.900-8.600z"/></svg><div class="lamp" id="web-lamp" role="img" aria-label="หยุดอยู่"></div></div>
+        <div class="info">
+          <h2 id="web-title" data-i18n="webTitle">เว็บเซิร์ฟเวอร์ JS</h2>
+          <p id="web-text" class="muted">หยุดอยู่</p>
+        </div>
+        <label class="port">
+          <span data-i18n="portLabel">พอร์ต</span>
+          <input id="web-port" type="number" min="1" max="65535" value="8080">
+        </label>
+        <button id="web-toggle" class="primary">เริ่ม</button>
+        <button id="web-open" disabled data-i18n="openBrowser">เปิดในเบราว์เซอร์</button>
+      </section>
+
+      <section class="module" aria-labelledby="maria-title">
+        <div class="tile tile-db"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6.2" rx="7" ry="2.9"/><path d="M5 6.2v11.600c0 1.600 3.100 2.900 7 2.900s7-1.300 7-2.900V6.200M5 12c0 1.600 3.100 2.900 7 2.900s7-1.300 7-2.900"/></svg><div class="lamp" id="maria-lamp" role="img" aria-label="หยุดอยู่"></div></div>
+        <div class="info">
+          <h2 id="maria-title" data-i18n="mariaTitle">MariaDB (SQL Server)</h2>
+          <p id="maria-text" class="muted">หยุดอยู่</p>
+        </div>
+        <label class="port">
+          <span data-i18n="portLabel">พอร์ต</span>
+          <input id="maria-port" type="number" min="1" max="65535" value="3306">
+        </label>
+        <button id="maria-toggle" class="primary" disabled>เริ่ม</button>
+        <button id="maria-copy" data-i18n="copyRootPass">คัดลอกรหัสผ่าน root</button>
+      </section>
+
+      <section class="module" aria-labelledby="admin-title">
+        <div class="tile tile-img"><img class="db-icon" src="db-icon.png" alt=""><div class="lamp" id="admin-lamp" role="img" aria-label="ยังไม่พร้อมใช้งาน"></div></div>
+        <div class="info">
+          <h2 id="admin-title" data-i18n="adminTitle">DB Admin (จัดการฐานข้อมูล)</h2>
+          <p id="admin-text" class="muted">ต้องเริ่มเว็บเซิร์ฟเวอร์และ MariaDB ก่อน</p>
+        </div>
+        <label class="port"><span>Admin port</span><input id="admin-port" type="number" min="1024" max="65535" value="8081"></label><button id="admin-open" class="primary" disabled data-i18n="openAdmin">เปิด DB Admin</button>
+      </section>
+    </section>
+    </div>
+
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <section class="group-card folder-card">
+      <div class="module folder">
+        <div class="tile tile-folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 7.500a2 2 0 0 1 2-2h3.600l2 2h7.400a2 2 0 0 1 2 2v7.500a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></div>
+        <div class="info">
+          <h2 data-i18n="folderTitle">โฟลเดอร์เว็บ</h2>
+          <p id="root" class="path" title=""></p>
+        </div>
+        <button id="choose" data-i18n="changeFolder">เปลี่ยนโฟลเดอร์</button>
+        <button id="open-folder" data-i18n="openFolder">เปิดโฟลเดอร์</button>
+      </div>
+    </section>
+
+    <section class="log-wrap">
+      <div class="log-head">
+        <div class="log-title-wrap">
+          <span class="mac-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          <h2 data-i18n="logTitle">บันทึกการทำงาน</h2>
+        </div>
+        <div class="log-tools">
+          <div class="chips" role="group" aria-label="Log filter">
+            <button type="button" class="chip active" data-log-filter="all" data-i18n="logAll">ทั้งหมด</button>
+            <button type="button" class="chip" data-log-filter="warn" data-i18n="logWarn">เตือน</button>
+            <button type="button" class="chip" data-log-filter="error" data-i18n="logErr">ผิดพลาด</button>
+          </div>
+          <button id="copy-log" class="ghost" type="button" data-i18n="copyLog">คัดลอก</button>
+          <button id="clear" class="ghost" type="button" data-i18n="clearLog">ล้างบันทึก</button>
+        </div>
+      </div>
+      <div id="log" class="log" role="log" aria-live="polite">
+        <p class="empty" data-i18n="logEmpty">กด “เริ่ม” ที่บริการที่ต้องการ แล้วบันทึกจะแสดงที่นี่</p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="settings-dialog" class="sheet" aria-labelledby="settings-heading">
+    <form method="dialog" class="sheet-inner">
+      <header class="sheet-head">
+        <h2 id="settings-heading" data-i18n="settingsTitle">การตั้งค่า</h2>
+        <button id="settings-close" class="pill-btn" type="button" data-close-sheet data-i18n="done">เสร็จสิ้น</button>
+      </header>
+
+      <div class="sheet-group skin-group">
+        <div class="setting-row skin-head">
+          <div>
+            <strong data-i18n="skinLabel">ธีม</strong>
+            <p class="hint" data-i18n="skinHint">ใช้กับทั้งแผงควบคุมและ DB Studio</p>
+          </div>
+        </div>
+        <div id="skin-grid" class="skin-grid" role="group" aria-label="Theme"></div>
+      </div>
+
+      <div class="sheet-group">
+        <div class="setting-row">
+          <div>
+            <strong data-i18n="appearanceLabel">โหมด</strong>
+            <p id="mode-hint" class="hint" data-i18n="appearanceHint">ตามระบบ สว่าง หรือมืด</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Theme mode">
+            <button type="button" class="seg-btn" data-set-theme="auto" data-i18n="themeAuto">ตามระบบ</button>
+            <button type="button" class="seg-btn" data-set-theme="light" data-i18n="themeLight">สว่าง</button>
+            <button type="button" class="seg-btn" data-set-theme="dark" data-i18n="themeDark">มืด</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <strong data-i18n="accentLabel">สีเน้น</strong>
+            <p class="hint" data-i18n="accentHint">เปลี่ยนสีปุ่มหลักและไฟสถานะ</p>
+          </div>
+          <div class="swatches" role="group" aria-label="Accent color">
+            <button type="button" class="swatch swatch-skin" data-set-accent="skin" data-i18n-title="accentSkin" title="Theme"></button>
+            <button type="button" class="swatch swatch-amber" data-set-accent="amber" title="JS Gold"></button>
+            <button type="button" class="swatch swatch-blue" data-set-accent="blue" title="macOS Blue"></button>
+            <button type="button" class="swatch swatch-emerald" data-set-accent="emerald" title="Emerald"></button>
+            <button type="button" class="swatch swatch-purple" data-set-accent="purple" title="Purple"></button>
+            <button type="button" class="swatch swatch-rose" data-set-accent="rose" title="Rose"></button>
+          </div>
+        </div>
+
+        <div class="setting-row" id="ambient-row">
+          <div>
+            <strong data-i18n="ambientLabel">แสงฟุ้งพื้นหลัง</strong>
+            <p class="hint" data-i18n="ambientHint">แสงสีเคลื่อนไหวช้าๆ (เฉพาะบางธีม)</p>
+          </div>
+          <button id="ambient-switch" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <strong data-i18n="motionLabel">อนิเมชัน</strong>
+            <p class="hint" data-i18n="motionHint">ปรับความเคลื่อนไหวของหน้าต่าง</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Motion">
+            <button type="button" class="seg-btn" data-set-motion="full" data-i18n="motionFull">เต็มรูปแบบ</button>
+            <button type="button" class="seg-btn" data-set-motion="calm" data-i18n="motionCalm">ลดลง</button>
+            <button type="button" class="seg-btn" data-set-motion="off" data-i18n="motionOff">ปิด</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <strong data-i18n="langLabel">ภาษา (Language)</strong>
+            <p class="hint" data-i18n="langHint">เลือกภาษาของส่วนติดต่อผู้ใช้</p>
+          </div>
+          <select id="lang-select" class="select-input">
+            <option value="th">ไทย</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <strong data-i18n="logSizeLabel">ขนาดตัวอักษรบันทึก</strong>
+            <p class="hint" data-i18n="logSizeHint">ปรับความอ่านง่ายของช่อง Terminal Log</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Log font size">
+            <button type="button" class="seg-btn" data-set-logsize="sm" data-i18n="sizeSm">เล็ก</button>
+            <button type="button" class="seg-btn" data-set-logsize="md" data-i18n="sizeMd">กลาง</button>
+            <button type="button" class="seg-btn" data-set-logsize="lg" data-i18n="sizeLg">ใหญ่</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sheet-group">
+        <div class="setting-row"><div><strong data-i18n="secTitle">ความปลอดภัย</strong><p class="hint" data-i18n="secHint"></p></div></div>
+        <ul id="sec-list" class="sec-list"></ul>
+      </div>
+
+      <section class="settings-section"><h3>Software Update &amp; Data</h3><p id="app-release-status" class="muted" aria-live="polite">ตรวจสอบเวอร์ชันโปรแกรมจาก GitHub Releases</p><button id="app-release-check" type="button">Check for updates</button> <button id="app-release-open" type="button" hidden>Open releases</button> <button id="app-data-open" type="button">Open data folder</button> <button id="app-maria-choose" type="button">Choose MariaDB folder</button></section>
+      <p class="sheet-note" data-i18n="settingsNote">
+        การตั้งค่าเหล่านี้ถูกบันทึกไว้ทันทีบนเครื่องนี้
+      </p>
+    </form>
+  </dialog>
+
+  <dialog id="comp-dialog" class="sheet" aria-labelledby="comp-heading">
+    <div class="sheet-inner">
+      <header class="sheet-head">
+        <h2 id="comp-heading" data-i18n="compTitle">ส่วนประกอบและอัปเดต</h2>
+        <button class="pill-btn" type="button" data-close-sheet data-i18n="done">เสร็จสิ้น</button>
+      </header>
+
+      <div class="runtime-tabs">
+        <button id="tab-maria" type="button" aria-pressed="true">MariaDB</button>
+        <button id="tab-node" type="button" aria-pressed="false">Node.js</button>
+      </div>
+      <section id="node-manager" hidden></section>
+      <div id="maria-manager">
+      <div class="sheet-group">
+        <div class="setting-row">
+          <div class="grow">
+            <strong data-i18n="compCurrent">MariaDB ที่ใช้งานอยู่</strong>
+            <p id="comp-current" class="hint"></p>
+          </div>
+          <button id="comp-check" type="button" data-i18n="compCheck">ตรวจหาเวอร์ชันใหม่</button>
+        </div>
+        <div id="comp-progress" class="setting-row prog" hidden>
+          <div class="grow"><p id="comp-progress-text" class="hint"></p><progress id="comp-bar" max="100" value="0"></progress></div>
+        </div>
+      </div>
+
+      <p id="comp-msg" class="comp-msg" role="status" hidden></p>
+      <div id="comp-lists"></div>
+
+      <div class="sheet-group">
+        <div class="setting-row">
+          <div class="grow">
+            <strong data-i18n="compBackup">สำรองข้อมูลก่อนอัปเกรดข้ามซีรีส์</strong>
+            <p class="hint" data-i18n="compBackupHint">แนะนำให้เปิดไว้</p>
+          </div>
+          <button id="comp-backup-switch" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
+        </div>
+        <div class="setting-row">
+          <div class="grow"><p class="hint" data-i18n="compRestartNote"></p></div>
+          <button id="comp-backups" type="button" data-i18n="compOpenBackups">เปิดโฟลเดอร์สำรองข้อมูล</button>
+        </div>
+      </div>
+      <p class="sheet-note" data-i18n="compSafe"></p>
+      </div>
+      <div class="sheet-group">
+        <div class="setting-row">
+          <div class="grow">
+            <strong data-i18n="compAuto">ตรวจหาเวอร์ชันใหม่อัตโนมัติวันละครั้ง</strong>
+            <p class="hint" data-i18n="compAutoHint"></p>
+          </div>
+          <button id="comp-auto-switch" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="skins.js"></script>
+  <script src="i18n.js"></script>
+  <script src="ui-enhance.js"></script>
+  <script src="../portal/runtime-manager.js"></script>
+  <script src="updates.js"></script>
+  <script src="release.js"></script>
+  <script src="renderer.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,25 @@
+/* Compositor-friendly motion: animate containers, never hundreds of table rows. */
+:root { --studio-ease: cubic-bezier(.2,.75,.25,1); }
+.app { animation: studio-fade 160ms ease-out; }
+#main > .panel { animation: studio-rise 180ms var(--studio-ease); }
+button, a.btn { transition: background-color 120ms, color 120ms, border-color 120ms, transform 140ms var(--studio-ease), opacity 120ms; }
+button:active:not(:disabled), a.btn:active { transform: scale(.97); }
+#side a, .tabs .tab { transition: background-color 120ms, color 120ms; }
+.app.is-login .login-card { animation: studio-rise 220ms var(--studio-ease); }
+dialog.dlg[open] { animation: studio-sheet 200ms var(--studio-ease); }
+dialog.dlg[open]::backdrop { animation: studio-fade 160ms ease; }
+dialog.dlg.closing { animation: studio-out 140ms ease-in both; }
+dialog.dlg.closing::backdrop { animation: studio-fade-out 140ms ease-in both; }
+.toast { animation: studio-rise 180ms var(--studio-ease), studio-fade-out 180ms ease 2420ms forwards; }
+.toast.err { animation: studio-rise 180ms var(--studio-ease), studio-fade-out 180ms ease 6820ms forwards; }
+@keyframes studio-fade { from { opacity:0 } }
+@keyframes studio-fade-out { to { opacity:0 } }
+@keyframes studio-rise { from { opacity:0; transform:translateY(5px) } to { opacity:1; transform:none } }
+@keyframes studio-sheet { from { opacity:0; transform:translateY(-8px) scale(.985) } to { opacity:1; transform:none } }
+@keyframes studio-out { to { opacity:0; transform:translateY(-5px) scale(.99) } }
+html[data-motion="calm"] *,html[data-motion="calm"] *::before,html[data-motion="calm"] *::after,
+html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after { animation:none !important; }
+html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after { transition:none !important; scroll-behavior:auto !important; }
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation:none !important;transition:none !important;scroll-behavior:auto !important; }
+}

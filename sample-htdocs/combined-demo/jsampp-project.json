@@ -1,0 +1,1 @@
+{"services":[{"role":"app","dir":".","script":"start","port":24102,"env":{},"install":false}],"publicDir":"","spa":false,"apiPrefix":"/api","mount":"host","keepPrefix":false}

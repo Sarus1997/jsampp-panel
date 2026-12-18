@@ -1,0 +1,63 @@
+name: JSampp cross-platform verification
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  electron:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:electron
+      - if: runner.os == 'Windows'
+        run: npm run dist:core
+      - if: runner.os == 'macOS'
+        run: npm run dist:core
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jsampp-${{ runner.os }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+          if-no-files-found: error
+  next-mariadb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm test
+      - name: Start disposable MariaDB on runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mariadb-server mariadb-client
+          sudo systemctl start mariadb
+          sudo mariadb -e "CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY 'jsampp-ci-only'; ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY 'jsampp-ci-only'; GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION;"
+          sudo mariadb -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'jsampp-ci-only';"
+      - run: npm run test:e2e
+        env:
+          JSAMPP_E2E_DISPOSABLE: 'yes'
+          JSAMPP_E2E_DB_PASSWORD: jsampp-ci-only
+          JSAMPP_E2E_DUMP: 'yes'

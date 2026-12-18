@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Hello</title>
+<body style="font-family:system-ui;max-width:640px;margin:40px auto">
+<h1>สวัสดี <?js echo($_GET.name || 'ผู้มาเยือน'); ?></h1>
+<ul>
+<?js for (let i = 1; i <= 3; i++) { ?>
+  <li>รายการที่ <?js echo(i); ?></li>
+<?js } ?>
+</ul>
+<p><a href="/">กลับหน้าแรก</a></p>

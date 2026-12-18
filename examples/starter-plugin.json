@@ -1,0 +1,10 @@
+{
+  "apiVersion": 1,
+  "id": "workspace-starter",
+  "name": "Workspace Starter",
+  "description": "A static starter and a combined Node.js project without external dependencies.",
+  "templates": [
+    {"id":"static", "name":"Static HTML", "files":{"index.html":"<!doctype html><html><meta charset=\"utf-8\"><title>JSampp</title><h1>Welcome to your workspace</h1></html>"}},
+    {"id":"node", "name":"Node.js HTTP server", "files":{"package.json":"{\"name\":\"workspace-node\",\"private\":true,\"scripts\":{\"start\":\"node server.js\"}}", "server.js":"const http = require('node:http');\nhttp.createServer((req,res)=>{res.setHeader('Content-Type','text/plain');res.end('Hello from JSampp');}).listen(Number(process.env.PORT),'127.0.0.1');\n"}}
+  ]
+}

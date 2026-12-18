@@ -1,0 +1,90 @@
+/* ---------- Motion (spring-based, macOS-like) ---------- */
+
+/* เปิดหน้าต่าง */
+body { animation: windowIn .55s var(--ease-out) both; }
+.titlebar { animation: fadeIn .6s var(--ease-out) .05s both; }
+
+/* ไล่เข้าทีละส่วน */
+.hero               { animation: rise .6s var(--ease-out) .08s both; }
+main > .install     { animation: expand .55s var(--spring-soft) both; }
+.group-wrap         { animation: rise .6s var(--ease-out) .16s both; }
+.group-wrap .module { animation: rowIn .5s var(--ease-out) both; }
+.group-wrap .module:nth-child(1) { animation-delay: .22s; }
+.group-wrap .module:nth-child(2) { animation-delay: .29s; }
+.group-wrap .module:nth-child(3) { animation-delay: .36s; }
+.folder-card        { animation: rise .6s var(--ease-out) .3s both; }
+.log-wrap           { animation: rise .6s var(--ease-out) .38s both; }
+
+img.app-badge       { animation: iconPop .8s var(--spring) .1s both; transition: transform .5s var(--spring); }
+img.app-badge:hover { transform: scale(1.07) rotate(-3deg); }
+
+/* แถวบริการ: hover + ไอคอนเด้ง */
+.group-card > .module { transition: background-color .25s var(--ease-out); }
+.group-card > .module:hover { background: var(--hover); }
+.tile { transition: transform .45s var(--spring); }
+.module:hover .tile { transform: scale(1.09) rotate(-2.5deg); }
+
+/* ปุ่ม: กดยุบ ปล่อยเด้งกลับ */
+button { transition: transform .35s var(--spring), background-color .2s, color .2s, box-shadow .25s, opacity .25s, filter .2s; }
+button:hover:not(:disabled) { filter: brightness(.97); }
+button.primary:hover:not(:disabled) { filter: brightness(1.07); }
+button:active:not(:disabled) { transform: scale(.955); transition-duration: .08s; filter: brightness(.9); }
+.tool-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--bezel) 92%, var(--accent)); }
+.tool-btn svg { transition: transform .5s var(--spring); }
+.tool-btn:hover svg { transform: rotate(18deg) scale(1.12); }
+#theme-quick-btn:active svg { transform: rotate(180deg); }
+.swatch { transition: transform .35s var(--spring), box-shadow .3s var(--ease-out); }
+.swatch:hover { transform: scale(1.18); }
+.swatch:active { transform: scale(.9); }
+
+/* ไฟสถานะ */
+.lamp.on { animation: ring 2.4s ease-out infinite; }
+.lamp.starting { animation: breathe 1s ease-in-out infinite; }
+@keyframes ring   { 0% { box-shadow: 0 0 0 0 rgba(48, 209, 88, .55); } 70%, 100% { box-shadow: 0 0 0 7px rgba(48, 209, 88, 0); } }
+@keyframes breathe { 50% { opacity: .35; transform: scale(.85); } }
+
+/* ข้อความบันทึก / error */
+.log .row { animation: logIn .35s var(--ease-out) both; }
+.error:not([hidden]) { animation: shake .5s var(--ease-out), expand .4s var(--spring-soft); }
+
+/* ตัวติดตั้ง: แถบความคืบหน้าเรืองแสง */
+progress::-webkit-progress-value { background-size: 200% 100%; animation: shimmer 1.6s linear infinite; }
+
+/* Sheet ตั้งค่า: เลื่อนลงจากด้านบนแบบ macOS */
+dialog.sheet[open] { animation: sheetIn .5s var(--spring-soft) both; }
+dialog.sheet[open]::backdrop { animation: fadeIn .35s ease both; }
+dialog.sheet.closing { animation: sheetOut .26s cubic-bezier(.4, 0, 1, 1) both; }
+dialog.sheet.closing::backdrop { animation: fadeOut .26s ease both; }
+.sheet-group .setting-row { animation: rowIn .5s var(--ease-out) both; }
+.sheet-group .setting-row:nth-child(1) { animation-delay: .12s; }
+.sheet-group .setting-row:nth-child(2) { animation-delay: .18s; }
+.sheet-group .setting-row:nth-child(3) { animation-delay: .24s; }
+.sheet-group .setting-row:nth-child(4) { animation-delay: .30s; }
+
+/* สลับธีมแบบนุ่มนวล */
+body, .titlebar, .group-card, .log-wrap, .sheet-group, .segmented, input { transition: background-color .4s ease, color .3s ease, border-color .3s ease, box-shadow .3s ease; }
+
+@keyframes windowIn { from { opacity: 0; } }
+@keyframes fadeIn   { from { opacity: 0; } }
+@keyframes fadeOut  { to { opacity: 0; } }
+@keyframes rise     { from { opacity: 0; transform: translateY(14px); } }
+@keyframes rowIn    { from { opacity: 0; transform: translateY(8px); } }
+@keyframes logIn    { from { opacity: 0; transform: translateX(-10px); } }
+@keyframes expand   { from { opacity: 0; scale: .96; translate: 0 -6px; } }
+@keyframes iconPop  { 0% { opacity: 0; transform: scale(.5) rotate(-10deg); } 100% { opacity: 1; transform: none; } }
+@keyframes shimmer  { to { background-position: -200% 0; } }
+@keyframes shake    { 15%, 55% { translate: -5px 0; } 35%, 75% { translate: 5px 0; } 100% { translate: 0 0; } }
+@keyframes sheetIn  { from { opacity: 0; transform: translateY(-34px) scale(.95); } to { opacity: 1; transform: none; } }
+@keyframes sheetOut { to { opacity: 0; transform: translateY(-22px) scale(.97); } }
+
+/* ---------- ระดับอนิเมชัน (ตั้งค่า → อนิเมชัน) ----------
+   calm = ตัดการเด้ง/เลื่อน/วนซ้ำ เหลือแค่เปลี่ยนสีนุ่มๆ · off = ไม่มีเลย
+   อนิเมชันที่จบในตัวใช้ .001ms (ยังยิง animationend ให้ sheet ปิดได้) แต่อนิเมชันวนซ้ำต้อง none
+   ไม่เช่นนั้นจะวนเป็นพันรอบต่อวินาที */
+:root[data-motion="calm"] *, :root[data-motion="calm"] *::before, :root[data-motion="calm"] *::after,
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation-duration: .001ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+:root[data-motion="calm"] .lamp, :root[data-motion="off"] .lamp, :root[data-motion="calm"] progress::-webkit-progress-value, :root[data-motion="off"] progress::-webkit-progress-value,
+:root[data-motion="calm"] body::before, :root[data-motion="off"] body::before, :root[data-motion="calm"] h1::after, :root[data-motion="off"] h1::after { animation: none !important; }
+:root[data-motion="calm"] .tile, :root[data-motion="calm"] button, :root[data-motion="calm"] .swatch, :root[data-motion="calm"] img.app-badge { transition-property: background-color, color, opacity, box-shadow !important; }
+:root[data-motion="calm"] .module:hover .tile, :root[data-motion="calm"] button:active:not(:disabled), :root[data-motion="calm"] img.app-badge:hover { transform: none; }
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { transition: none !important; }

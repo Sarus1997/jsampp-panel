@@ -1,0 +1,26 @@
+node_modules/
+runtime/
+dist/
+# ข้อมูลส่วนตัว ห้ามขึ้น git
+htdocs/
+mariadb/
+
+admin-auth.json
+**/.env
+**/.env.local
+**/jsampp-project.json
+
+!sample-htdocs/**/jsampp-project.json
+local-ca/
+node-runtimes/
+plugins/
+release-runtime/
+release-config.json
+settings.json
+**/*.pem
+**/*.key
+**/*.pfx
+**/*.p12
+**/*.sql.gz
+admin-history.jsonl
+release-assets/
