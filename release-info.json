@@ -1,1 +1,7 @@
-{"repository":null,"channel":"stable","profile":"source"}
+{
+  "repository": null,
+  "channel": "stable",
+  "profile": "full",
+  "nodeVersion": "22.24.0",
+  "mariadb": "11.8.10"
+}
