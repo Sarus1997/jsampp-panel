@@ -8,6 +8,8 @@ const dbTablesCache = new Map();
 const dbLoading = new Set();
 const dbErrors = new Map();
 let filterTimer;
+let lastFilter = '';
+const collapsedMatches = new Set();
 let lastAutoDb = null;
 let lastAutoTableKey = null;
 
@@ -71,7 +73,20 @@ function dbItem(d, q, openDbs, openColsMap) {
   if (q && !dbNameMatched && !tblMatches.length) return null;
 
   const hasExpandable = Number(d.tables) > 0 || allTables.length > 0;
-  const isOpen = hasExpandable && (q ? tblMatches.length > 0 : Boolean(openDbs[d.name]));
+  const isOpen = hasExpandable && (q ? tblMatches.length > 0 && !collapsedMatches.has(d.name) : Boolean(openDbs[d.name]));
+  function toggleDb(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isOpen) dbErrors.delete(d.name);
+    if (q) {
+      if (isOpen) collapsedMatches.add(d.name);
+      else collapsedMatches.delete(d.name);
+    } else {
+      setDbOpen(d.name, !isOpen);
+    }
+    renderSide();
+  }
+
   const isLoading = isOpen && !isCur && !dbTablesCache.has(d.name) && dbLoading.has(d.name);
 
   if (isOpen && !isCur && !dbTablesCache.has(d.name) && !dbErrors.has(d.name)) {
@@ -88,15 +103,20 @@ function dbItem(d, q, openDbs, openColsMap) {
         class: 'side-tog',
         'aria-expanded': String(isOpen),
         title: isOpen ? 'พับเก็บ' : 'กางออก',
-        onclick: (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (!isOpen) dbErrors.delete(d.name);
-          setDbOpen(d.name, !isOpen);
-          renderSide();
-        },
+        onclick: toggleDb,
       }, isOpen ? '▾' : '▸') : null,
-      el('a', { href: hashFor(d.name), class: (isCur && !S.table ? 'on ' : '') + 'has-tog' },
+      el('a', {
+        href: hashFor(d.name),
+        class: (isCur && !S.table ? 'on ' : '') + 'has-tog',
+        'aria-expanded': hasExpandable ? String(isOpen) : null,
+        onclick: (e) => {
+          if (!hasExpandable || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          // The router opens a newly selected database. Toggle in place otherwise.
+          if (!isOpen && !isCur) return;
+          if (q && !tblMatches.length) return;
+          toggleDb(e);
+        },
+      },
         el('span', { class: 'lbl' }, icon('db', 13), ' ', d.name),
         el('small', {}, d.tables))),
     isOpen ? el('ul', { class: 'tbls' },
@@ -148,6 +168,10 @@ export function renderSide() {
   const filterValue = typeof S.sideFilter === 'string' ? S.sideFilter : '';
   S.sideFilter = filterValue;
   const q = filterValue.trim().toLowerCase();
+  if (q !== lastFilter) {
+    collapsedMatches.clear();
+    lastFilter = q;
+  }
   const user = S.dbs.filter((d) => !d.system);
   const sys = S.dbs.filter((d) => d.system);
   const recent = store.get('recent', []).filter((r) => S.dbs.some((d) => d.name === r.db));
@@ -156,6 +180,7 @@ export function renderSide() {
     dbTablesCache.set(S.db, S.tables);
     if (S.db !== lastAutoDb) {
       lastAutoDb = S.db;
+      collapsedMatches.delete(S.db);
       setDbOpen(S.db, true);
     }
   } else {
