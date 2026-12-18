@@ -63,6 +63,80 @@ function groupHeader(key, label, isClosed, extraBtn = null) {
     extraBtn || null);
 }
 
+function caret(open) {
+  return el('span', {
+    class: 'tree-caret',
+    'aria-hidden': 'true',
+    style: 'display:inline-block;transform:rotate(' + (open ? 90 : 0) + 'deg)',
+  }, '▸');
+}
+
+// renderSide replaces the tree. Capture the visible height before a reversal.
+function treeSnapshot(side) {
+  if (!side.animate || ['off', 'calm'].includes(document.documentElement.dataset.motion)
+      || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  const rows = new Map();
+  for (const link of side.querySelectorAll('.side-row > a')) {
+    const row = link.parentElement;
+    const list = row.nextElementSibling;
+    const arrow = row.querySelector('.tree-caret');
+    const open = link.getAttribute('aria-expanded') === 'true';
+    const moving = !!list?.treeMotion;
+    if (moving) {
+      list.treeMotion.onfinish = null;
+    }
+    rows.set(link.hash, {
+      list, open, moving,
+      angle: arrow && (moving ? getComputedStyle(arrow).transform : arrow.style.transform),
+      from: list && frameFor(list),
+    });
+  }
+  return rows;
+}
+
+function frameFor(list) {
+  const { height, marginTop, marginBottom, opacity } = getComputedStyle(list);
+  return { height, marginTop, marginBottom, opacity };
+}
+
+function animateTree(side, previous) {
+  if (!previous?.size) return;
+  const folded = { height: '0px', marginTop: '0px', marginBottom: '0px', opacity: 0 };
+  for (const link of side.querySelectorAll('.side-row > a[aria-expanded]')) {
+    const old = previous.get(link.hash);
+    if (!old) continue;
+    const row = link.parentElement;
+    const list = row.nextElementSibling;
+    const open = !!list;
+    if (open === old.open && !old.moving && !(list?.childElementCount && !old.list?.childElementCount)) continue;
+    const timing = { duration: open ? 245 : 185, easing: 'cubic-bezier(.22,.8,.24,1)' };
+    const arrow = row.querySelector('.tree-caret');
+    if (arrow) arrow.animate([
+      { transform: old.angle || 'rotate(0deg)' },
+      { transform: arrow.style.transform },
+    ], timing);
+
+    const branch = list || old.list;
+    if (!branch) continue;
+    // Keep the outgoing list visible but inaccessible until it folds away.
+    if (!open) {
+      branch.treeMotion?.cancel();
+      branch.inert = true;
+      row.after(branch);
+    }
+    const target = open ? frameFor(branch) : folded;
+    branch.style.overflow = 'clip';
+    const motion = branch.animate([old.from || folded, target], timing);
+    branch.treeMotion = motion;
+    motion.onfinish = () => {
+      delete branch.treeMotion;
+      if (open) branch.style.removeProperty('overflow');
+      else branch.remove();
+    };
+  }
+}
+
+
 function dbItem(d, q, openDbs, openColsMap) {
   const isCur = d.name === S.db;
   const cachedTables = isCur ? S.tables : dbTablesCache.get(d.name);
@@ -104,7 +178,7 @@ function dbItem(d, q, openDbs, openColsMap) {
         'aria-expanded': String(isOpen),
         title: isOpen ? 'พับเก็บ' : 'กางออก',
         onclick: toggleDb,
-      }, isOpen ? '▾' : '▸') : null,
+      }, caret(isOpen)) : null,
       el('a', {
         href: hashFor(d.name),
         class: (isCur && !S.table ? 'on ' : '') + 'has-tog',
@@ -127,6 +201,14 @@ function dbItem(d, q, openDbs, openColsMap) {
           const showColsToggle = isCurTbl && activeCols;
           const isColsOpen = showColsToggle && openColsMap[colKey] !== false;
 
+          function toggleColumns(e) {
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            e.stopPropagation();
+            store.set('side_open_cols', { ...openColsMap, [colKey]: !isColsOpen });
+            renderSide();
+          }
+
           return el('li', {},
             el('div', { class: 'side-row' + (isCurTbl ? ' on' : '') },
               showColsToggle ? el('button', {
@@ -134,16 +216,12 @@ function dbItem(d, q, openDbs, openColsMap) {
                 class: 'side-tog',
                 'aria-expanded': String(isColsOpen),
                 title: isColsOpen ? 'พับเก็บ' : 'กางออก',
-                onclick: (e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  const next = { ...openColsMap, [colKey]: !isColsOpen };
-                  store.set('side_open_cols', next);
-                  renderSide();
-                },
-              }, isColsOpen ? '▾' : '▸') : null,
+                onclick: toggleColumns,
+              }, caret(isColsOpen)) : null,
               el('a', {
                 href: hashFor(d.name, tb.name),
+                'aria-expanded': showColsToggle ? String(isColsOpen) : null,
+                onclick: showColsToggle ? toggleColumns : null,
                 class: (isCurTbl ? 'on ' : '') + (showColsToggle ? 'has-tog' : ''),
               },
                 el('span', { class: 'lbl' }, icon(tb.type === 'view' ? 'view' : 'table', 12), ' ', tb.name),
@@ -265,7 +343,9 @@ export function renderSide() {
   const focused = old && document.activeElement===old;
   const pos = focused ? [old.selectionStart,old.selectionEnd] : null;
   const scroll = side.scrollTop;
+  const previous = treeSnapshot(side);
   side.replaceChildren(...nodes);
+  animateTree(side, previous);
   if (focused) { searchInp.focus({preventScroll:true}); searchInp.setSelectionRange(...pos); }
   side.scrollTop = scroll;
 }

@@ -126,3 +126,43 @@ html[data-font-size="150"] { font-size: 150%; }
 .column-grid .column-remove:hover:not(:disabled) { background: var(--err-soft); color: var(--err); }
 @media(max-width: 1120px) { .table-options { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media(max-width: 520px) { .table-options { grid-template-columns: minmax(0,1fr); } }
+
+/* Keep both dropdown arrows clear of Thai labels and zoom percentages. */
+#topbar select.studio-select {
+  flex: 0 0 auto;
+  cursor: pointer;
+  padding-inline: 9px 28px;
+  background-size: 5px 5px, 5px 5px;
+  background-position: calc(100% - 15px) 53%, calc(100% - 10px) 53%;
+}
+@media (forced-colors: active) {
+  #topbar select.studio-select { appearance: auto; background-image: none; padding-right: 6px; }
+}
+
+/* Compact spacing applies throughout the workspace, independently of text zoom. */
+html[data-density="compact"] #side a {
+  padding-block: 1px;
+  min-height: 21px;
+  line-height: 1.4;
+}
+html[data-density="compact"] #side :is(.tbls, .cols-tree) { margin-block: 1px 3px; }
+html[data-density="compact"] #side .grp { margin-block: 7px 2px; }
+html[data-density="compact"] #topbar { min-height: 40px; padding-block: 4px; }
+html[data-density="compact"] #main .panel { margin-top: 8px; padding: 10px 12px; }
+html[data-density="compact"] #main .kpi-card { padding: 7px 10px; }
+html[data-density="compact"] #main .tabs .tab { min-height: 23px; padding: 1px 8px; }
+html[data-density="compact"] #main :is(th, td) { padding: 3px 8px; }
+
+
+.access-grid { display:grid; gap:12px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.access-grid :is(p,pre) { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.access-grid [role=alert] { color:var(--danger,#c43333); }
+.access-grid select { width:100%; }
+.access-list { border:1px solid var(--line); border-radius:10px; max-height:36vh; overflow:auto; }
+.access-db { padding:10px 14px; }
+.access-db + .access-db { border-top:1px solid var(--line); }
+.access-grid :is(label,summary) { cursor:pointer; }
+.access-db details { margin:6px 0 0 22px; }
+.access-tables { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:6px; padding-top:8px; overflow-wrap:anywhere; }
+.access-warning { border-left:3px solid #de951e; background:rgba(222,149,30,.09); padding:10px 12px; border-radius:6px; }
+.access-warning pre { font-size:.72rem; margin-top:6px; }

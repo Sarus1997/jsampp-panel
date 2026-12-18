@@ -24,6 +24,77 @@ function sparklineSvg(seriesList, maxVal, unit) {
   return g;
 }
 
+function passwordDialog({user,host}) {
+  const field = label => el('input',{type:'password',autocomplete:'new-password',placeholder:label,'aria-label':label});
+  const pw=field('รหัสผ่านใหม่'), repeat=field('ยืนยันรหัสผ่านใหม่');
+  const error=el('p',{role:'alert'});
+  const save=el('button',{class:'primary',onclick:async()=>{
+    if (!pw.value.trim() || pw.value!==repeat.value) { error.textContent='กรอกรหัสผ่านทั้งสองช่องให้ตรงกัน'; return; }
+    save.disabled=true;
+    try {
+      await api('user/password',{user,host,password:pw.value});
+      dlg.close(); toast('เปลี่ยนรหัสผ่านแล้ว');
+    } catch(e) { error.textContent=e.message; } finally { save.disabled=false; }
+  }},'บันทึกรหัสผ่าน');
+  const dlg=dialog('เปลี่ยนรหัสผ่าน · '+user+'@'+host,el('div',{class:'access-grid'},
+    el('p',{},'หากแอปใช้บัญชีนี้ ต้องอัปเดตรหัสผ่านในแอปด้วย'),pw,repeat,error),[save]);
+}
+
+async function scopeDialog({user,host}) {
+  const [publicGrants,current]=await Promise.all([api('user/public'),api('user/grants?user='+enc(user)+'&host='+enc(host))]);
+  const mode=el('select',{'aria-label':'ขอบเขตข้อมูล'},
+    el('option',{value:'selected'},'อ่านเฉพาะฐานข้อมูลหรือตารางที่เลือก'),
+    el('option',{value:'all'},'อ่านทุกฐานข้อมูลที่มีอยู่ ยกเว้นฐานข้อมูลระบบ'),
+    el('option',{value:'none'},'ถอนสิทธิ์โดยตรงทั้งหมด'));
+  const dbs=S.dbs.filter(d=>!d.system);
+  const choices=dbs.map(({name:db})=>{
+    const whole=el('input',{type:'checkbox'});
+    const list=el('div',{class:'access-tables'});
+    const checks=[];
+    const detail=el('details',{},el('summary',{},'เลือกตาราง'),list);
+    let loaded=false;
+    detail.ontoggle=async()=>{
+      if (!detail.open || loaded) return;
+      loaded=true; list.textContent='กำลังโหลด…';
+      try{
+        const tables=await api('tables?db='+enc(db));
+        list.textContent=tables.length?'':'ยังไม่มีตาราง';
+        for (const {name} of tables) {
+          const cb=el('input',{type:'checkbox'});
+          checks.push({name,cb});
+          list.append(el('label',{},cb,' ',name));
+        }
+      }catch(e){list.textContent=e.message;loaded=false;}
+    };
+    whole.onchange=()=>{detail.hidden=whole.checked;};
+    const row=el('div',{class:'access-db'},el('label',{},whole,' ',el('strong',{},db),' · ทั้งฐานข้อมูล'),detail);
+    return {row,read:()=>({db,tables:whole.checked?null:checks.filter(t=>t.cb.checked).map(t=>t.name)})};
+  });
+  const grid=el('div',{class:'access-list'},choices.map(c=>c.row));
+  mode.onchange=()=>{grid.hidden=mode.value!=='selected';};
+  const error=el('p',{role:'alert'});
+  const save=el('button',{class:'primary',onclick:async()=>{
+    const scope=mode.value;
+    const selection=choices.map(c=>c.read()).filter(c=>c.tables===null||c.tables.length);
+    if(scope==='selected'&&!selection.length){error.textContent='เลือกอย่างน้อยหนึ่งฐานข้อมูลหรือตาราง';return;}
+    const summary=scope==='selected'?selection.map(s=>s.db+' · '+(s.tables?.join(', ')||'ทุกตาราง')).join('\n'):mode.selectedOptions[0].textContent;
+    if(!confirm('แทนที่สิทธิ์โดยตรงทั้งหมดของ '+user+'@'+host+' รวมถึงสิทธิ์เขียนเดิม?\n'+summary+'\nสิทธิ์ PUBLIC ยังมีผลตามเดิม'))return;
+    save.disabled=true;
+    try{
+      await api('user/scope',{user,host,scope,selection,confirmReplace:true,publicGrants});
+      dlg.close();toast('บันทึกแล้ว ให้เชื่อมต่อ MariaDB ใหม่เพื่อใช้สิทธิ์ล่าสุด');
+    }catch(e){error.textContent=e.message;}finally{save.disabled=false;}
+  }},'แทนที่สิทธิ์เดิม');
+  const inherited=publicGrants.filter(g=>!/^GRANT USAGE ON /i.test(g));
+  const dlg=dialog('ขอบเขตการอ่าน · '+user+'@'+host,el('div',{class:'access-grid'},
+    el('details',{},el('summary',{},'ดูสิทธิ์เดิม'),el('pre',{class:'code'},current.join('\n'))),
+    el('p',{},'การบันทึกจะแทนที่สิทธิ์โดยตรงเดิมทั้งหมด แอปที่ใช้บัญชีนี้อาจเขียนข้อมูลไม่ได้'),
+    inherited.length?el('div',{class:'access-warning'},el('strong',{},'ข้อยกเว้นจาก PUBLIC'),
+      el('p',{},'ทุกบัญชียังคงมีสิทธิ์ส่วนกลางต่อไปนี้ รวมถึงสิทธิ์เขียนที่ระบุ แม้เลือกถอนสิทธิ์ทั้งหมด'),
+      el('pre',{},inherited.join('\n'))):null,
+    mode,grid,el('small',{},'เมื่อเลือกทั้งฐานข้อมูล จะรวมตารางที่จะสร้างในฐานนั้นด้วย ฐานข้อมูลใหม่ต้องกำหนดสิทธิ์เพิ่มเติม'),error),[save],true);
+}
+
 function privilegeDialog(u, onDone) {
   let tab = 'global';
   const body = el('div', {});
@@ -40,7 +111,7 @@ function privilegeDialog(u, onDone) {
         .then((g) => { grantsBox.textContent = g.join('\n'); })
         .catch((e) => { grantsBox.textContent = e.message; });
       loadGrants();
-      const dbSel = el('select', {}, el('option', { value: '*' }, '*.*'), S.dbs.filter((d) => !d.system).map((d) => el('option', { value: d.name }, d.name)));
+      const dbSel = el('select', {}, S.dbs.filter((d) => !d.system).map((d) => el('option', { value: d.name }, d.name)));
       const all = el('input', { type: 'checkbox' });
       const boxes = PRIV_LIST.map((p) => ({ p, cb: el('input', { type: 'checkbox' }) }));
       const picked = () => (all.checked ? ['ALL PRIVILEGES'] : boxes.filter((b) => b.cb.checked).map((b) => b.p));
@@ -82,11 +153,8 @@ function privilegeDialog(u, onDone) {
       const applyTbl = (revoke) => guard(async () => {
         const privs = tBoxes.filter((x) => x.cb.checked).map((x) => x.p);
         if (!privs.length || !dbSel.value || !tblSel.value) throw new Error('Select database, table & privileges');
-        const cols = [...colSel.selectedOptions].map((o) => qi(o.value));
-        const privClause = cols.length ? privs.map((p) => `${p} (${cols.join(', ')})`).join(', ') : privs.join(', ');
-        const target = `${qi(dbSel.value)}.${qi(tblSel.value)}`;
-        const who = `${strLit(u.user)}@${strLit(u.host)}`;
-        await runSql(revoke ? `REVOKE ${privClause} ON ${target} FROM ${who}; FLUSH PRIVILEGES;` : `GRANT ${privClause} ON ${target} TO ${who}; FLUSH PRIVILEGES;`, '');
+        const columns = [...colSel.selectedOptions].map(o=>o.value);
+        await api('user/grant',{user:u.user,host:u.host,db:dbSel.value,table:tblSel.value,columns,privileges:privs,revoke});
         toast('Updated');
       });
       put(body, el('div', { class: 'bar' }, dbSel, tblSel), colSel,
@@ -103,12 +171,11 @@ function privilegeDialog(u, onDone) {
       const muc = el('input', { type: 'number', min: 0, value: '0' });
       const cloneU = el('input', { placeholder: 'New user' });
       const cloneP = el('input', { type: 'password', placeholder: 'Password' });
-      const who = () => `${strLit(u.user)}@${strLit(u.host)}`;
       put(body,
         el('h3', {}, 'Rename'),
         el('div', { class: 'bar' }, newName, '@', newHost, el('button', {
           onclick: () => guard(async () => {
-            await runSql(`RENAME USER ${who()} TO ${strLit(newName.value.trim())}@${strLit(newHost.value.trim())}; FLUSH PRIVILEGES;`, '');
+            await api('user/rename',{user:u.user,host:u.host,newName:newName.value.trim(),newHost:newHost.value.trim()});
             u.user = newName.value.trim();
             u.host = newHost.value.trim();
             toast('Renamed');
@@ -116,15 +183,15 @@ function privilegeDialog(u, onDone) {
         }, 'Rename')),
         el('h3', {}, 'Account Lock'),
         el('div', { class: 'bar' },
-          el('button', { onclick: () => guard(async () => { await runSql(`ALTER USER ${who()} ACCOUNT LOCK;`, ''); toast('Locked'); }) }, 'LOCK'),
-          el('button', { onclick: () => guard(async () => { await runSql(`ALTER USER ${who()} ACCOUNT UNLOCK;`, ''); toast('Unlocked'); }) }, 'UNLOCK')),
+          el('button', { onclick: () => guard(async () => { await api('user/lock',{user:u.user,host:u.host,lock:true}); toast('Locked'); }) }, 'LOCK'),
+          el('button', { onclick: () => guard(async () => { await api('user/lock',{user:u.user,host:u.host,lock:false}); toast('Unlocked'); }) }, 'UNLOCK')),
         el('h3', {}, 'Resource Limits'),
         el('div', { class: 'bar' },
           el('label', {}, 'Q/h ', qph), el('label', {}, 'U/h ', uph), el('label', {}, 'C/h ', cph), el('label', {}, 'MaxConn ', muc),
           el('button', {
             class: 'primary',
             onclick: () => guard(async () => {
-              await runSql(`ALTER USER ${who()} WITH MAX_QUERIES_PER_HOUR ${+qph.value || 0} MAX_UPDATES_PER_HOUR ${+uph.value || 0} MAX_CONNECTIONS_PER_HOUR ${+cph.value || 0} MAX_USER_CONNECTIONS ${+muc.value || 0};`, '');
+              await api('user/limits',{user:u.user,host:u.host,qph:+qph.value,uph:+uph.value,cph:+cph.value,muc:+muc.value});
               toast('Saved');
             }),
           }, t('save'))),
@@ -319,20 +386,22 @@ export const serverViews = {
     const user = el('input', { placeholder: 'Username' }), host = el('input', { value: 'localhost' }), pw = el('input', { type: 'password', placeholder: 'Password' });
     const mode = el('select', {}, el('option', { value: 'create' }, 'Create DB with same name'), el('option', { value: 'existing' }, 'Existing DB'), el('option', { value: 'none' }, 'No privileges'));
     const dbSel = el('select', {}, S.dbs.filter((d) => !d.system).map((d) => el('option', { value: d.name }, d.name)));
-    const priv = el('select', {}, el('option', { value: 'ALL' }, 'ALL'), el('option', { value: 'READ' }, 'READ ONLY'));
+    const priv = el('select', {}, el('option', { value: 'READ' }, 'อ่านอย่างเดียว'), el('option', { value: 'ALL' }, 'ทุกสิทธิ์ในฐานนี้'));
 
     const rows = list.map((u) => el('tr', {},
       el('td', {}, el('strong', {}, u.user)),
       el('td', {}, u.host),
       el('td', { class: 'act' },
-        el('button', { class: 'link', onclick: () => privilegeDialog(u, () => renderMain()) }, 'Privileges'),
-        u.protected ? el('span', { class: 'badge' }, 'sys') : [
-          el('button', { class: 'link', onclick: () => guard(async () => { const p = prompt(`New password for ${u.user}@${u.host}`); if (!p) return; await api('user/password', { user: u.user, host: u.host, password: p }); toast('Updated'); }) }, 'Password'),
+        u.protected ? el('span', { class: 'badge' }, 'ระบบ · ล็อก') : [
+          el('button',{class:'link',onclick:()=>guard(()=>scopeDialog(u))},'ขอบเขตการอ่าน'),
+          el('button',{class:'link',onclick:()=>privilegeDialog(u,()=>renderMain())},'แก้ไขสิทธิ์'),
+          el('button',{class:'link',onclick:()=>passwordDialog(u)},'เปลี่ยนรหัสผ่าน'),
           el('button', { class: 'link danger', onclick: () => guard(async () => { if (!confirm(`Drop ${u.user}@${u.host}?`)) return; await api('user/drop', { user: u.user, host: u.host }); toast('Dropped'); renderMain(); }) }, t('delete')),
         ])));
 
     put(box,
-      el('h2', {}, 'Create User'),
+      el('h2', {}, 'สร้างผู้ใช้ MariaDB'),
+      el('p',{class:'muted'},'สิทธิ์นี้ใช้กับการเชื่อมต่อ MariaDB โดยตรง บัญชีเข้าสู่ DB Studio จัดการแยกกัน'),
       el('div', { class: 'bar' }, user, host, pw),
       el('div', { class: 'bar' }, mode, dbSel, priv, el('button', {
         class: 'primary',
