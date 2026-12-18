@@ -2,7 +2,7 @@
   "name": "jsampp",
   "productName": "JSAMPP Panel",
   "version": "2.6.0",
-  "description": "แผงควบคุมสไตล์ XAMPP: เว็บเซิร์ฟเวอร์ JavaScript + MariaDB + DB Admin",
+  "description": "JSAMPP Panel",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
