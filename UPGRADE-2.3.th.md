@@ -40,7 +40,6 @@ Portal บันทึก `jsampp-project.json` ในโฟลเดอร์�
 ## ตัวอย่าง
 - fullstack-demo — frontend static + Node backend ไม่ต้องดาวน์โหลด dependencies
 - combined-demo — Node แบบรวม frontend/backend ไม่ต้องดาวน์โหลด dependencies
-- next-test — ตัวอย่างเดิม Next.js แบบแยก (ต้อง npm registry และ MariaDB); ตั้ง DB ก่อนใช้งาน
 
 ## ผลการทดสอบและข้อจำกัด
 `npm test` ทดสอบด้วย Node.js 22 บน Linux: ตรวจจับโปรเจกต์, Portal auth, host/origin, redirect, dotfile, symlink, encoded path, Start/Stop และ HTTP forwarding ของ Node fixture ผ่าน 7/7 (รวม suite parent) ยังไม่ได้ build Electron, ทดสอบ Windows/macOS process shutdown จริง, ติดตั้ง npm dependencies ของ Next/Vite จริง หรือรัน MariaDB และ DB Studio end-to-end ระบบยังไม่ได้เพิ่ม automatic backup scheduling, runtime version manager, TLS/HTTPS, plugin system หรือ query profiler ใหม่; DB Studio เดิมยังมี export/import, ER diagram, SQL editor และ backup ก่อน upgrade อยู่แล้ว ไม่มี auto-run ของ npm scripts เมื่อเพียงวางไฟล์ เพื่อไม่ให้เกิดการรันโค้ดที่ไม่เชื่อถือ

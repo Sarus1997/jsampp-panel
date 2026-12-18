@@ -1,5 +1,5 @@
 "use strict";
-// Real integration test: requires a disposable MariaDB instance and npm network/cache.
+// Real integration test: requires a disposable MariaDB instance.
 // Never point this at a production database. Creates a uniquely named database + account, then removes those.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -30,14 +30,11 @@ async function run() {
     throw Error(
       "Set JSAMPP_E2E_DISPOSABLE=yes and JSAMPP_E2E_DB_PASSWORD for a disposable local MariaDB",
     );
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jsampp-next-e2e-"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jsampp-mariadb-e2e-"));
   const root = path.join(tmp, "htdocs");
   fs.mkdirSync(root);
-  fs.cpSync(
-    path.join(__dirname, "..", "sample-htdocs", "next-test"),
-    path.join(root, "next-test"),
-    { recursive: true },
-  );
+  const id = "fullstack-demo";
+  const project = path.join(root, id);
   const dbPort = Number(process.env.JSAMPP_E2E_DB_PORT || 3306),
     dbPass = process.env.JSAMPP_E2E_DB_PASSWORD;
   const connect = () =>
@@ -56,34 +53,42 @@ async function run() {
   };
   let provision, p, w;
   try {
+    fs.cpSync(path.join(__dirname, "..", "sample-htdocs", id), project, {
+      recursive: true,
+    });
+    // Use the repository's mysql2 dependency from the temporary demo backend.
+    const api = require.resolve("./fixtures/mariadb-api");
+    fs.writeFileSync(
+      path.join(project, "backend", "server.js"),
+      `require(${JSON.stringify(api)});\n`,
+    );
     const wp = await free();
     p = new Projects({ root, port: wp });
-    const cfg = p.get("next-test").config;
+    const { config: cfg, host } = p.get(id);
     for (const s of cfg.services) s.port = await free();
-    p.save("next-test", cfg);
-    provision = await provisionProjectDb(p, maria, "next-test", "backend");
+    p.save(id, cfg);
+    provision = await provisionProjectDb(p, maria, id, "backend");
     w = createJsServer({ root, port: wp, projects: p });
     await w.start();
-    await p.start("next-test", { trust: true });
+    await p.start(id, { trust: true });
     const deadline = Date.now() + 300000;
     while (Date.now() < deadline) {
-      const j = p.jobs.get("next-test");
+      const j = p.jobs.get(id);
       if (j.state === "running") break;
       if (j.state === "error")
         throw Error(j.message + "\n" + j.logs.join("\n"));
       await delay(500);
     }
-    assert.equal(p.jobs.get("next-test").state, "running");
-    const base = `http://localhost:${wp}/next-test`;
+    assert.equal(p.jobs.get(id).state, "running");
     const request = (url, options = {}) =>
       new Promise((ok, bad) => {
         const req = require("http").request(
           {
             host: "127.0.0.1",
             port: wp,
-            path: "/next-test" + url,
+            path: url,
             method: options.method || "GET",
-            headers: { Host: `localhost:${wp}`, ...options.headers },
+            headers: { Host: `${host}:${wp}`, ...options.headers },
           },
           (r) => {
             let body = "";
@@ -95,7 +100,7 @@ async function run() {
         req.on("error", bad);
         req.end(options.body);
       });
-    const frontend = await request("");
+    const frontend = await request("/");
     assert.equal(frontend.status, 200, frontend.body.slice(0, 500));
     assert.match(frontend.body, /JSampp/);
     const title = "JSampp integration " + Date.now();
@@ -138,9 +143,9 @@ async function run() {
         /JSampp integration/,
       );
     }
-    await p.stop("next-test");
+    await p.stop(id);
     assert.equal((await request("/api/todos")).status, 503);
-    console.log("NEXT + MARIADB E2E OK");
+    console.log("FULLSTACK + MARIADB E2E OK");
   } finally {
     await p?.stopAll();
     await w?.stop();

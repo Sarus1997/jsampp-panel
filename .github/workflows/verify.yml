@@ -36,7 +36,7 @@ jobs:
             dist/*.exe
             dist/*.dmg
           if-no-files-found: error
-  next-mariadb:
+  mariadb:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

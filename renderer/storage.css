@@ -1,0 +1,24 @@
+#storage-dialog { width: min(590px, 94vw); }
+#storage-dialog .sheet-inner { max-height: calc(100vh - 88px); overflow: auto; gap: 12px; }
+#storage-dialog p, #storage-root { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+#storage-dialog .storage-summary, #storage-dialog footer {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px; flex-shrink: 0;
+}
+#storage-dialog .storage-summary { padding: 12px 16px; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.storage-summary div { flex: 1; font-size: 12px; }
+.storage-summary strong { display: block; margin-top: 3px; font-size: 21px; }
+#storage-available { color: var(--accent); }
+#storage-list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 80px; padding: 1px; }
+#storage-list section { flex-shrink: 0; }
+#storage-list progress { display: block; width: calc(100% - 28px); margin: 0 14px 10px; height: 5px; accent-color: var(--accent); }
+#storage-list .storage-note { padding: 0 14px 10px; }
+#storage-list .setting-row { overflow-wrap: anywhere; gap: 10px; }
+#storage-list label { cursor: pointer; font-size: 13px; }
+#storage-list label:has(:disabled) { opacity: .62; cursor: default; }
+#storage-list label:has(:checked) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+#storage-list input { accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+#storage-list .setting-row :last-child { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#storage-selected { margin-left: auto; font-size: 12px; }
+#storage-clean:enabled { background: #ba3131; color: white; border-color: transparent; }
+#storage-status { white-space: pre-line; max-height: 72px; overflow: auto; flex-shrink: 0; }
+#storage-status:empty { display: none; }

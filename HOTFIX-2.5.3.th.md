@@ -1,13 +1,13 @@
 # JSampp Workspace v2.5.3 — Next.js startup diagnostics
 
-ภาพที่รายงาน: next-test แสดง backend exited (1) และหน้าเว็บ gateway แสดง Project unavailable. Check Portal for details. ข้อความ gateway 503 ไม่ใช่ stderr ของ Next.js จึงยังยืนยันสาเหตุของเครื่องผู้ใช้ไม่ได้
+ภาพที่รายงาน: โปรเจกต์ Next.js แสดง backend exited (1) และหน้าเว็บ gateway แสดง Project unavailable. Check Portal for details. ข้อความ gateway 503 ไม่ใช่ stderr ของ Next.js จึงยังยืนยันสาเหตุของเครื่องผู้ใช้ไม่ได้
 
-## วิธีใช้ next-test
+## วิธีเริ่มโปรเจกต์ Next.js
 1. เปิด MariaDB ใน Panel และเปิด Project Portal
-2. เปิด Workspace Tools > Node.js Runtime Manager ตรวจ Node.js; แนะนำ Node 22 LTS ที่มีอยู่ใน Manager หรือ Node LTS ที่ตรงกับ engines ของโปรเจกต์ Next ใน lockfile (ตัวอย่างนี้ >=20.9.0)
-3. เปิด Settings ของ next-test ตั้ง runtime ของ frontend และ backend ให้เป็นเวอร์ชันที่ติดตั้งจริงหรือ auto หากมี runtime ที่เข้ากัน และเปิด install dependencies ให้ทั้งสองบริการ คง frontend:3000, backend:4000 หากพอร์ตว่าง
+2. เปิด Workspace Tools > Node.js Runtime Manager ตรวจ Node.js; แนะนำ Node 22 LTS ที่มีอยู่ใน Manager หรือ Node LTS ที่ตรงกับ engines ของโปรเจกต์ Next ใน lockfile
+3. เปิด Settings ของโปรเจกต์ ตั้ง runtime ของ frontend และ backend ให้เป็นเวอร์ชันที่ติดตั้งจริงหรือ auto หากมี runtime ที่เข้ากัน และเปิด install dependencies ให้ทั้งสองบริการ คง frontend:3000, backend:4000 หากพอร์ตว่าง
 4. หากยังไม่ตั้งฐานข้อมูล ให้สร้าง DB ด้วยปุ่ม Portal หลังเปิด MariaDB; หากตั้งไว้แล้วไม่สร้างทับ
-5. กด Start/ลองใหม่ รอ Ready ก่อนกดลิงก์ localhost:8080/next-test/
+5. กด Start/ลองใหม่ รอ Ready ก่อนเปิดลิงก์จากการ์ดโปรเจกต์
 6. หากผิดพลาด ให้กด ดูข้อผิดพลาด/Logs บนการ์ดและคัดลอกข้อความ (ตรวจและลบรหัสผ่าน/โทเคนใน log ก่อนส่งให้คนอื่น)
 
 ## การเปลี่ยนแปลง

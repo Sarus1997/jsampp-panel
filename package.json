@@ -13,7 +13,7 @@
     "dist:linux": "node scripts/build-release.js linux",
     "themes": "node scripts/gen-themes.js",
     "test": "node --test tests/*.test.js",
-    "test:e2e": "node scripts/test-next-mariadb.js",
+    "test:e2e": "node scripts/test-mariadb.js",
     "test:electron": "node scripts/test-electron.js",
     "dist:online": "node scripts/build-release.js win --online",
     "dist:portable": "node scripts/build-release.js win --portable",

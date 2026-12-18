@@ -14,6 +14,9 @@ const smokeRoot=smokeMode?fs.mkdtempSync(path.join(require('os').tmpdir(),'jsamp
 if(smokeRoot){const u=path.join(smokeRoot,'user');fs.mkdirSync(u);app.setPath('userData',u);}
 const { createJsServer } = require('./server-core');
 const { Projects } = require('./lib/projects');
+const { ProjectStorage } = require('./lib/project-storage');
+const storage = new ProjectStorage();
+let cleaningStorage = false;
 const { createControlServer } = require('./lib/control-server');
 const { Installer, supported, seriesOf, cmp, VERSION_RE } = require('./lib/installer');
 const { findMariadb, writeManifest } = require('./lib/runtime');
@@ -75,6 +78,7 @@ const fail = (e) => { log('error', e.message); return { ok: false, error: e.mess
 
 /* ---------- เว็บเซิร์ฟเวอร์ JS ---------- */
 async function startServer(port) {
+  if (cleaningStorage) return { ok: false, error: 'Project cleanup in progress' };
   if (webTransition) return {ok:false,error:'Server is busy'};
   if (server) return { ok:true };
   port=Number(port);const adminPort=Number(settings.adminPort);
@@ -101,6 +105,21 @@ async function stopServer(){
 
 /* ---------- IPC ---------- */
 ipcMain.handle('state:get', () => state());
+function storageProjects() {
+  if (webTransition || cleaningStorage) throw Error('Workspace busy');
+  assertWebRoot(settings.root, settings.dataRoot, installedRoot(), [app.getPath('userData')]);
+  return projects || new Projects({ root: settings.root, port: settings.port });
+}
+ipcMain.handle('storage:scan', () => storage.scan(storageProjects()));
+ipcMain.handle('storage:clean', async (_event, keys) => {
+  const current = storageProjects();
+  cleaningStorage = true;
+  try {
+    return await storage.clean(current, keys);
+  } finally {
+    cleaningStorage = false;
+  }
+});
 ipcMain.handle('release:check', async () => { try { return await releaseStatus(app.getVersion(), require('./release-info.json')); } catch(e) { return {error:e.message}; } });
 ipcMain.handle('release:open', async () => { const info=require('./release-info.json'); if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(info.repository||''))return {ok:false}; await shell.openExternal('https://github.com/'+info.repository+'/releases'); return {ok:true}; });
 ipcMain.handle('data:open', () => shell.openPath(settings.dataRoot));
@@ -111,7 +130,7 @@ ipcMain.handle('admin:port', (_e,value)=>{const n=Number(value);if(server||webTr
 ipcMain.handle('root:choose', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], defaultPath: settings.root });
   if (r.canceled || !r.filePaths[0]) return state();
-  if(webTransition)return state();
+  if(webTransition || cleaningStorage)return state();
   try { assertWebRoot(r.filePaths[0],settings.dataRoot,installedRoot(),[app.getPath('userData')]); } catch(e) { log('error',e.message); return state(); }
   const was = !!server;
   if (was) await stopServer();
@@ -358,6 +377,18 @@ app.whenReady().then(() => {
       typeof window.Updates?.open === 'function' && !!document.getElementById('tab-node');
   })()`);
   if (!nodePanel) throw Error('Node manager failed to load');
+  const storagePanel = await win.webContents.executeJavaScript(`(async () => {
+    document.getElementById('storage-open').click();
+    const dialog = document.getElementById('storage-dialog');
+    for (let attempt = 0; attempt < 100 && document.getElementById('storage-refresh').disabled; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    const ready = dialog.open && dialog.querySelector('#storage-list section') &&
+      document.getElementById('storage-clean').disabled;
+    dialog.close();
+    return !!ready;
+  })()`);
+  if (!storagePanel) throw Error('Project storage failed to load');
   const getPort=()=>new Promise((ok,bad)=>{const n=require('net').createServer();n.once('error',bad);n.listen(0,'127.0.0.1',()=>{const p=n.address().port;n.close(()=>ok(p));});});settings.adminPort=await getPort();const wp=await getPort();const result=await startServer(wp);if(!result.ok)throw Error(result.error);if(app.isPackaged){const profile=require('./release-info.json').profile;if(profile!=='core'){const rt=runtimes.resolve('auto');if(!rt)throw Error('Bundled Node missing');const exec=require('child_process').execFileSync;exec(rt.node,['--version'],{timeout:10000});exec(rt.node,[rt.npm,'--version'],{timeout:15000});if(profile==='full'){if(!maria.installed())throw Error('Bundled MariaDB missing');settings.mariadbPort=await getPort();await maria.start();const db=await maria.connect();try{const [rows]=await db.query('SELECT 1 AS ok');if(rows[0].ok!==1)throw Error('MariaDB query failed');}finally{await db.end();await maria.stop();}}}}const r=await fetch(new URL(control.url).origin+'/portal/');if(!r.ok||!(await r.text()).includes('Workspace Tools'))throw Error('Portal smoke failed');const security=await win.webContents.executeJavaScript('typeof window.require === "undefined" && typeof window.process === "undefined"');if(!security)throw Error('Renderer Node integration enabled');await stopServer();await backup.stop();if(process.env.JSAMPP_SMOKE_MARKER)fs.writeFileSync(process.env.JSAMPP_SMOKE_MARKER,'JSAMPP_ELECTRON_SMOKE_OK');console.log('JSAMPP_ELECTRON_SMOKE_OK');app.exit(0);}catch(e){console.error(e);await stopServer();await backup.stop();await maria?.stop().catch(()=>{});app.exit(1);}})();return;}
 
   // Application updates are informational only: no unattended execution of downloaded code.

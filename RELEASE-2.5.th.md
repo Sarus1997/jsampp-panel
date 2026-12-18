@@ -24,7 +24,7 @@ git tag v2.5.3
 git push origin v2.5.3
 ```
 
-5. เปิด Actions → Package and release JSampp ตรวจผลทุก job ทั้ง Windows x64, macOS Intel/Apple Silicon และ Ubuntu Next.js/MariaDB integration เมื่อผ่านทั้งหมดจะสร้าง **Draft Release** พร้อม SHA256SUMS.txt อัตโนมัติ ตรวจไฟล์ ลายเซ็น สิทธิ์แจกจ่ายและผลทดสอบก่อนกด Publish release ด้วยตนเอง
+5. เปิด Actions → Package and release JSampp ตรวจผลทุก job ทั้ง Windows x64, macOS Intel/Apple Silicon และ Ubuntu Node.js/MariaDB integration เมื่อผ่านทั้งหมดจะสร้าง **Draft Release** พร้อม SHA256SUMS.txt อัตโนมัติ ตรวจไฟล์ ลายเซ็น สิทธิ์แจกจ่ายและผลทดสอบก่อนกด Publish release ด้วยตนเอง
 6. เมื่อเผยแพร่แล้ว ผู้ใช้ดาวน์โหลด `JSampp-Online-2.5.3-x64.exe` ได้จาก Releases ซึ่งจะดึง `JSampp-Offline-2.5.3-x64.exe` จาก tag เดียวกัน ตรวจ SHA-256 ที่ฝังไว้ตอน build แล้วเปิดตัวติดตั้งเต็ม ไม่ใช้ Git, npm หรือ Source Code บนเครื่องผู้ใช้
 
 ห้ามแทนที่ asset เดิมด้วยไฟล์ที่ต่างกัน: online installer ผูกกับ hash ของไฟล์เต็ม หากแก้ไข build ให้เพิ่ม version และ tag ใหม่ ถ้า repository เป็น Private ตัวติดตั้ง online นี้จะดาวน์โหลดไม่ได้ เพราะไม่ได้ฝัง token ไว้ในแอป
@@ -90,4 +90,4 @@ Workflow เตรียมตัวแปร secret ให้ Windows: `WINDOWS
 
 `npm run test:packaged -- "path/to/JSampp executable"` เปิดโปรแกรมจริงด้วย temporary data (ไม่แตะ workspace ของผู้ใช้) ตรวจ renderer isolation, Portal และ bundled Node/npm; Full profile จะเริ่ม MariaDB บน port ทดสอบและทำ SELECT 1 ด้วย โปรแกรมทดสอบ source และ Windows offline/DMG ถูกผูกใน workflow แล้ว ต้องตรวจ online installer หลัง Release เป็น Public โดยรันบน Windows VM สะอาด ตรวจทั้ง successful install, download failure, checksum mismatch และ uninstall/reinstall โดยมี fixture data อย่าใช้ข้อมูลจริงทดสอบ
 
-สิ่งที่ยังไม่ได้ยืนยันใน environment ที่สร้าง ZIP: npm ci/full build, การลงลายเซ็น, EXE/DMG จริง, online download จาก GitHub จริง, Next.js/MariaDB E2E จริง และการทดสอบ UI แบบ manual ทุกหน้าจอ มี workflow สำหรับทดสอบหลายส่วน แต่ workflow ยังไม่ได้รันใน repository ของคุณ
+สิ่งที่ยังไม่ได้ยืนยันใน environment ที่สร้าง ZIP: npm ci/full build, การลงลายเซ็น, EXE/DMG จริง, online download จาก GitHub จริง, Node.js/MariaDB E2E จริง และการทดสอบ UI แบบ manual ทุกหน้าจอ มี workflow สำหรับทดสอบหลายส่วน แต่ workflow ยังไม่ได้รันใน repository ของคุณ

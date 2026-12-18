@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="themes.css">
   <link rel="stylesheet" href="anim.css">
   <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="storage.css">
   <link rel="stylesheet" href="../portal/runtime-manager.css">
 </head>
 
@@ -52,7 +53,9 @@
     </section>
 
     <section class="workspace-card" aria-labelledby="workspace-title">
-      <div class="workspace-mark" aria-hidden="true">⌘</div><div class="workspace-copy"><span class="workspace-kicker">DEVELOPER WORKSPACE</span><h2 id="workspace-title">Project Portal</h2><p>ตรวจจับโปรเจกต์ใน htdocs · Start / Stop · Config · Logs</p></div><button id="portal-open" class="primary" type="button">เปิด Portal ↗</button>
+      <div class="workspace-mark" aria-hidden="true">⌘</div><div class="workspace-copy"><span class="workspace-kicker">DEVELOPER WORKSPACE</span><h2 id="workspace-title">Project Portal</h2><p>ตรวจจับโปรเจกต์ใน htdocs · Start / Stop · Config · Logs</p></div>
+      <button id="storage-open" type="button" data-i18n="diskOpen">พื้นที่จัดเก็บ</button>
+      <button id="portal-open" class="primary" type="button">เปิด Portal ↗</button>
     </section>
     <section id="install-card" class="module install" aria-labelledby="install-title" hidden>
       <div class="tile tile-install"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.8L12 15.3l4.5-4.5M5 19.5h14"/></svg></div>
@@ -315,12 +318,35 @@
     </div>
   </dialog>
 
+  <dialog id="storage-dialog" class="sheet" aria-labelledby="storage-heading">
+    <div class="sheet-inner">
+      <header class="sheet-head">
+        <h2 id="storage-heading" data-i18n="diskHeading">พื้นที่จัดเก็บโปรเจกต์</h2>
+        <button class="pill-btn" type="button" data-close-sheet data-i18n="done">เสร็จสิ้น</button>
+      </header>
+      <div id="storage-root" class="muted path"></div>
+      <div class="storage-summary sheet-group">
+        <div><span data-i18n="diskTotal"></span><strong id="storage-total"></strong></div>
+        <div><span data-i18n="diskAvailable"></span><strong id="storage-available"></strong></div>
+      </div>
+      <div id="storage-list"></div>
+      <p class="muted" data-i18n="diskHint"></p>
+      <p id="storage-status" role="status"></p>
+      <footer>
+        <button id="storage-refresh" type="button" data-i18n="diskRefresh"></button>
+        <span id="storage-selected" aria-live="polite"></span>
+        <button id="storage-clean" type="button" disabled data-i18n="diskClean"></button>
+      </footer>
+    </div>
+  </dialog>
+
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="skins.js"></script>
   <script src="i18n.js"></script>
   <script src="ui-enhance.js"></script>
   <script src="../portal/runtime-manager.js"></script>
+  <script src="storage.js"></script>
   <script src="updates.js"></script>
   <script src="release.js"></script>
   <script src="renderer.js"></script>

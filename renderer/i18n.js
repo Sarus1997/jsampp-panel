@@ -2,6 +2,16 @@
 (() => {
   const I18N = {
     th: {
+      diskOpen: 'พื้นที่จัดเก็บ', diskHeading: 'พื้นที่จัดเก็บโปรเจกต์',
+      diskTotal: 'ขนาดโปรเจกต์รวม', diskAvailable: 'เลือกเพื่อล้างได้',
+      diskRefresh: 'สแกนใหม่', diskClean: 'ลบที่เลือก', diskSelected: '{count} รายการ · {size}',
+      diskHint: 'หยุดโปรเจกต์ที่เปิดจากภายนอกก่อนลบ หากลบ node_modules ต้องติดตั้ง dependencies ใหม่เมื่อใช้งานครั้งถัดไป',
+      diskRunning: 'หยุดโปรเจกต์ใน Portal แล้วสแกนใหม่เพื่อเลือกรายการ',
+      diskIncomplete: 'อ่านข้อมูลได้ไม่ครบ โปรดตรวจสอบสิทธิ์และการตั้งค่าโปรเจกต์',
+      diskEmpty: 'ไม่พบโปรเจกต์ในโฟลเดอร์นี้', diskNone: 'ไม่มีรายการให้ล้าง',
+      diskScanning: 'กำลังคำนวณขนาดไฟล์…', diskDeleting: 'กำลังลบและตรวจพื้นที่อีกครั้ง…',
+      diskConfirm: 'ลบรายการต่อไปนี้อย่างถาวรหรือไม่?', diskRemoved: 'ลบไฟล์แล้วประมาณ {size}',
+      diskFailed: 'ลบไม่สำเร็จหรือรายการเปลี่ยนไป', diskRetry: 'กรุณาสแกนใหม่',
       appSubtitle: 'เว็บเซิร์ฟเวอร์ JavaScript + MariaDB + DB Admin',
       servicesTitle: 'บริการ', startAll: 'เริ่มทั้งหมด', stopAll: 'หยุดทั้งหมด',
       themeBtn: 'ธีม', settingsBtn: 'ตั้งค่า', updatesBtn: 'อัปเดต',
@@ -60,6 +70,16 @@
       settingsNote: 'การตั้งค่าเหล่านี้ถูกบันทึกไว้ทันที ข้อความจากระบบในบันทึกการทำงานเป็นภาษาไทย',
     },
     en: {
+      diskOpen: 'Storage', diskHeading: 'Project storage',
+      diskTotal: 'Total project size', diskAvailable: 'Available to clean',
+      diskRefresh: 'Rescan', diskClean: 'Delete selected', diskSelected: '{count} selected · {size}',
+      diskHint: 'Stop any projects started outside JSampp first. Removing node_modules requires reinstalling dependencies before the next run.',
+      diskRunning: 'Stop this project in Portal and rescan to select files.',
+      diskIncomplete: 'Incomplete scan. Check project settings and permissions.',
+      diskEmpty: 'No projects found in this folder.', diskNone: 'Nothing to clean.',
+      diskScanning: 'Calculating file sizes…', diskDeleting: 'Deleting and recalculating sizes…',
+      diskConfirm: 'Permanently delete these items?', diskRemoved: 'Deleted approximately {size}.',
+      diskFailed: 'Could not remove these items or their contents changed.', diskRetry: 'Please rescan.',
       appSubtitle: 'JavaScript Web Server + MariaDB + DB Admin',
       servicesTitle: 'Services', startAll: 'Start all', stopAll: 'Stop all',
       themeBtn: 'Theme', settingsBtn: 'Settings', updatesBtn: 'Updates',
