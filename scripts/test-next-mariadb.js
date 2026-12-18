@@ -95,7 +95,7 @@ async function run() {
         req.on("error", bad);
         req.end(options.body);
       });
-    const frontend = await request("/");
+    const frontend = await request("");
     assert.equal(frontend.status, 200, frontend.body.slice(0, 500));
     assert.match(frontend.body, /JSampp/);
     const title = "JSampp integration " + Date.now();
