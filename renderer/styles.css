@@ -212,6 +212,20 @@ main {
   padding: 2px 22px 24px;
 }
 
+/* Preserve each card's content height. Only the log fills spare space. */
+#scroller > :not(.log-wrap) {
+  flex: none;
+}
+
+#scroller > .workspace-card {
+  margin-bottom: 0;
+}
+
+@media (max-height: 760px) {
+  #scroller { gap: 12px; padding-bottom: 14px; }
+  #scroller > .workspace-card { padding-block: 12px; }
+}
+
 .hero {
   display: flex;
   align-items: center;
@@ -323,7 +337,7 @@ main {
   display: flex;
   flex-direction: column;
   flex: 1;
-  min-height: 190px;
+  min-height: 150px;
   border-radius: 12px;
   overflow: hidden;
   background: var(--log-bg);
@@ -412,9 +426,13 @@ main {
     padding: 2px 14px 18px;
   }
 
-  .module {
+  .log-head, .log-tools, .workspace-card, .hero, .module {
     flex-wrap: wrap;
   }
+
+  .log-head { gap: 8px; }
+  .module .info, .workspace-card .workspace-copy { min-width: min(190px, 65%); }
+  .module .info { flex-basis: calc(100% - 54px); }
 
   .port {
     margin-left: auto;

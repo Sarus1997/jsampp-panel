@@ -96,12 +96,59 @@ function openLogs(p) {
     if (!$("logs").open) $("logs").showModal();
     $("log-text").scrollTop = $("log-text").scrollHeight;
 }
+let sharing = null, shareHosts = [], selectedSite = null;
+function showSharing() {
+    $("shared-site").hidden = !sharing;
+    if (!sharing) return;
+    $("shared-name").textContent = sharing.id;
+    $("shared-url").href = sharing.url;
+    $("shared-url").textContent = sharing.url;
+}
+function openShare(p) {
+    selectedSite = p.id;
+    $("share-name").textContent = p.name;
+    $("share-host").replaceChildren(...shareHosts.map(ip => new Option(ip, ip)));
+    $("share-error").textContent = "";
+    $("share-scope").textContent = p.config.publicDir
+        ? L("ตรวจว่าโฟลเดอร์นี้มีเฉพาะไฟล์เว็บที่เผยแพร่ได้ เช่น HTML, CSS และ JS — ",
+            "Check this folder for public web assets only, including HTML, CSS and JS — ") +
+            (p.config.publicDir === "." ? p.name : p.name + "/" + p.config.publicDir)
+        : L("เปิดเฉพาะบริการของโปรเจกต์นี้ ใช้สคริปต์ start สำหรับใช้งานจริงเท่านั้น",
+            "Only this project’s services are shared. Use a production start script.");
+    $("share-site").showModal();
+}
+async function updateSharing(open) {
+    const button = $(open ? "share-submit" : "unshare");
+    button.disabled = true;
+    try {
+        await api(open ? "share" : "unshare", open ? {
+            id: selectedSite, host: $("share-host").value,
+            port: Number($("share-port").value), confirm: true,
+        } : { id: sharing.id });
+        if (open) $("share-site").close();
+        notice(open ? "" : L("ปิดการเข้าถึงภายนอกแล้ว", "Sharing stopped."));
+        if (refreshPromise) await refreshPromise;
+        await refresh();
+    } catch (e) {
+        if (open && $("share-site").open) $("share-error").textContent = e.message;
+        else notice(e.message);
+    } finally { button.disabled = false; }
+}
+$("share-form").addEventListener("submit", event => {
+    event.preventDefault();
+    updateSharing(true);
+});
+$("unshare").addEventListener("click", () => updateSharing(false));
+
 function refresh() {
     if (refreshPromise) return refreshPromise;
     refreshPromise = (async () => {
         try {
             const d = await api("projects");
             items = d.projects;
+            sharing = d.sharing;
+            shareHosts = d.shareHosts;
+            showSharing();
             loaded = true;
             render();
             if (logging) {
@@ -241,7 +288,13 @@ function render() {
             p.state === "error" ? "button danger" : "button",
         );
         logs.dataset.focus = p.id + "-logs";
+        if (sharing?.id === p.id) config.disabled = true;
         actions.append(config, logs);
+        if (!sharing && !p.error && ["running", "static"].includes(p.state)) {
+            const share = button(L("แชร์เว็บไซต์", "Share website"), () => openShare(p));
+            share.dataset.focus = p.id + "-share";
+            actions.append(share);
+        }
         const dbService = p.config.services?.find(
             (s) => s.role === "backend" || s.role === "app",
         );

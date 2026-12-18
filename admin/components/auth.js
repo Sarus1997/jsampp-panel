@@ -8,7 +8,7 @@ export function renderLoginView(onSuccess) {
   const errBox = el('div', { class: 'error', hidden: true });
   const userInp = el('input', {
     type: 'text',
-    value: 'root',
+    value: S.auth.username || '',
     autocomplete: 'username',
     required: true,
   });
@@ -63,14 +63,16 @@ export function renderLoginView(onSuccess) {
   );
 
   main.replaceChildren(el('div', { class: 'login-wrap' }, card));
-  setTimeout(() => passInp.focus(), 20);
+  setTimeout(() => (userInp.value ? passInp : userInp).focus(), 20);
 }
 
 export function openChangePasswordModal(onChanged) {
   const errBox = el('div', { class: 'error', hidden: true });
+  const userInp = el('input', { type: 'text', autocomplete: 'username', value: S.auth.username,
+    maxlength: 64, required: true, 'aria-label': t('login_user') });
   const curInp = el('input', { type: 'password', autocomplete: 'current-password', required: true });
-  const newInp = el('input', { type: 'password', autocomplete: 'new-password', required: true });
-  const cfmInp = el('input', { type: 'password', autocomplete: 'new-password', required: true });
+  const newInp = el('input', { type: 'password', autocomplete: 'new-password', required: S.auth.isDefault });
+  const cfmInp = el('input', { type: 'password', autocomplete: 'new-password', required: S.auth.isDefault });
 
   let dlg;
   const saveBtn = el('button', { type: 'button', class: 'primary' }, t('save'));
@@ -78,7 +80,14 @@ export function openChangePasswordModal(onChanged) {
   const submitChange = async () => {
     if (saveBtn.disabled) return;
     errBox.hidden = true;
-    if (!newInp.value) {
+    const username = userInp.value.trim();
+    if (!username) {
+      errBox.textContent = t('username_required');
+      errBox.hidden = false;
+      userInp.focus();
+      return;
+    }
+    if (!newInp.value && (S.auth.isDefault || username === S.auth.username)) {
       errBox.textContent = t('new_pass');
       errBox.hidden = false;
       newInp.focus();
@@ -92,7 +101,8 @@ export function openChangePasswordModal(onChanged) {
     }
     saveBtn.disabled = true;
     try {
-      await authChangePassword(curInp.value, newInp.value);
+      const result = await authChangePassword(curInp.value, newInp.value, username);
+      S.auth.username = result.username;
       S.auth.isDefault = false;
       dlg.close();
       toast(t('pass_saved'));
@@ -106,7 +116,7 @@ export function openChangePasswordModal(onChanged) {
   };
 
   saveBtn.addEventListener('click', submitChange);
-  [curInp, newInp, cfmInp].forEach((inp) => {
+  [userInp, curInp, newInp, cfmInp].forEach((inp) => {
     inp.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -116,13 +126,15 @@ export function openChangePasswordModal(onChanged) {
   });
 
   const content = el('div', { class: 'form' },
+    el('p', { class: 'muted' }, t(S.auth.isDefault ? 'account_required' : 'account_hint')),
+    el('div', { class: 'field' }, el('label', {}, t('login_user')), userInp),
     el('div', { class: 'field' }, el('label', {}, t('cur_pass')), curInp),
     el('div', { class: 'field' }, el('label', {}, t('new_pass')), newInp),
     el('div', { class: 'field' }, el('label', {}, t('confirm_pass')), cfmInp),
     errBox
   );
 
-  dlg = dialog(t('change_pass'), content, [saveBtn]);
+  dlg = dialog(t('account_title'), content, [saveBtn]);
   setTimeout(() => curInp.focus(), 20);
   return dlg;
 }

@@ -15,17 +15,7 @@ const MODERN = { '.ts': 'ts', '.mts': 'ts', '.tsx': 'tsx', '.jsx': 'jsx', '.mjs'
 const EXEC_EXT = ['.js', '.jhtml', ...Object.keys(MODERN)];
 const INDEXES = ['index.js', 'index.ts', 'index.tsx', 'index.jsx', 'index.mjs', 'index.jhtml', 'index.html'];
 const RESOLVE_EXT = ['.ts', '.tsx', '.jsx', '.mjs', '.mts', '.js', '.json'];
-const MIME = {
-  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
-  '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp',
-  '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.jsx': 'text/javascript; charset=utf-8',
-  '.ts': 'text/plain; charset=utf-8', '.tsx': 'text/plain; charset=utf-8', '.map': 'application/json; charset=utf-8',
-  '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.xml': 'application/xml', '.pdf': 'application/pdf',
-  '.csv': 'text/csv; charset=utf-8', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.woff': 'font/woff', '.ttf': 'font/ttf',
-  '.otf': 'font/otf', '.avif': 'image/avif',
-};
+const MIME = require('./lib/mime');
 // ถ้าเบราว์เซอร์ขอไฟล์ในฐานะ <script>/Worker ให้ส่งซอร์สไปตรงๆ ไม่รันบนเซิร์ฟเวอร์
 const ASSET_DEST = new Set(['script', 'worker', 'sharedworker', 'serviceworker', 'audioworklet', 'paintworklet']);
 

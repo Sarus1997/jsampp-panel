@@ -1,5 +1,5 @@
 // แท็บแบบ phpMyAdmin ที่เพิ่มเข้ามา
-import { S, enc, store, applyPrefs, shared, skinMeta, effectiveTheme } from '../core/state.js';
+import { S, fontSizes, enc, store, applyPrefs, shared, skinMeta, effectiveTheme } from '../core/state.js';
 import { SKINS } from '../core/skins.js';
 import { lang } from '../core/i18n.js';
 import { el, put, toast, guard } from '../core/dom.js';
@@ -61,7 +61,8 @@ export const extraViews = {
         row(L('อนิเมชัน', 'Animations'), 'motion', 'full', [['full', L('เต็มรูปแบบ', 'Full')], ['calm', L('นุ่มนวล', 'Calm')], ['off', L('ปิด', 'Off')]]),
         row(L('ภาษา', 'Language'), 'lang', 'th', [['th', 'ไทย'], ['en', 'English']]),
         row(L('ความหนาแน่น', 'Density'), 'density', 'normal', [['normal', L('ปกติ', 'Normal')], ['compact', L('กระชับ', 'Compact')]]),
-        btn(L('เปลี่ยนรหัสผ่าน', 'Change password'), () => openChangePasswordModal(renderTopbar))));
+        row(L('ขนาดตัวอักษร', 'Font size'), 'fontSize', '100', fontSizes.map(v => [v, v + '%'])),
+        btn(L('แก้ไขบัญชี DB Studio', 'Edit DB Studio account'), () => openChangePasswordModal(renderTopbar))));
   },
   async s_replication(box) {
     const parts = [

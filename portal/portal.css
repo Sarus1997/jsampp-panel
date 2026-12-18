@@ -89,3 +89,20 @@ html[data-skin]:not([data-skin="macos"]) {
 
 .portal-credit { margin-top: 8px; font-size: 12px; }
 .portal-credit strong { color: var(--ink); }
+
+#shared-site:not([hidden]) {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; padding: 14px 18px; margin-block: 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--accent, #007aff) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #007aff) 32%, transparent);
+  overflow-wrap: anywhere;
+}
+#shared-url { display: block; color: inherit; margin-top: 4px; }
+#share-site { width: min(480px, 92vw); }
+#share-form { display: grid; gap: 12px; }
+#share-form p { margin: 0; line-height: 1.6; }
+.share-fields { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }
+.share-fields label { min-width: 0; display: grid; gap: 5px; }
+.share-fields :is(input, select) { min-width: 0; width: 100%; }
+#share-error { color: var(--err, #d33); }
+#share-error:empty { display: none; }

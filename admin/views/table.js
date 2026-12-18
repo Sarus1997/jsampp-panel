@@ -195,7 +195,7 @@ export const tableViews = {
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); else if (e.key === 'Escape') reload(); });
       td.replaceChildren(el('div', { style: 'display:flex;gap:4px;align-items:center;' },
         inp,
-        nul ? el('label', { style: 'font-size:11px;' }, nul, 'NULL') : null,
+        nul ? el('label', { style: 'font-size:0.6875rem;' }, nul, 'NULL') : null,
         el('button', { class: 'sm primary', onclick: save }, '✓'),
         el('button', { class: 'sm', onclick: reload }, '✕')));
       inp.focus();
@@ -677,7 +677,7 @@ export const tableViews = {
           el('button', { type: 'button', class: 'primary sm', onclick: () => guard(() => insertCardList(cards.filter((c) => !c.ignored), true)) }, t('ins_go_all')))),
       cardsWrap,
       el('div', { class: 'insert-sticky-bar' },
-        el('span', { class: 'muted', style: 'font-size:12.5px;' }, t('ins_hint')),
+        el('span', { class: 'muted', style: 'font-size:0.78125rem;' }, t('ins_hint')),
         el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' },
           el('button', { type: 'button', class: 'primary', onclick: () => guard(() => insertCardList(cards.filter((c) => !c.ignored), true)) }, t('ins_save_next')),
           el('button', { type: 'button', onclick: () => guard(() => insertCardList(cards.filter((c) => !c.ignored), false)) }, t('ins_save_browse')))));

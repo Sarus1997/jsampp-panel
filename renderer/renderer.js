@@ -220,4 +220,29 @@ setInterval(() => { if (S && (S.web.running || S.mariadb.running)) render(S); },
 window.api.getState().then(render);
 
 $('portal-open').addEventListener('click',async()=>{try{const r=await window.api.openPortal();if(!r.ok)showError(r.error);}catch(e){showError(e.message);}});
-$('admin-port').addEventListener('change',async()=>{try{const r=await window.api.setAdminPort(Number($('admin-port').value));if(!r.ok){showError(r.error);$('admin-port').value=S.web.adminPort;}}catch(e){showError(e.message);}});
+const adminPort = $('admin-port');
+adminPort.addEventListener('change', async () => {
+  if (!S) return;
+  const port = Number(adminPort.value);
+  if (adminPort.disabled || port === S.web.adminPort) {
+    adminPort.value = S.web.adminPort;
+    return;
+  }
+  try {
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+      showError(T('adminPortRange'));
+    } else if (port === Number(E.web.port.value) || port === S.web.port) {
+      showError(T('adminPortConflict'));
+    } else {
+      const result = await window.api.setAdminPort(port);
+      if (result.ok) {
+        showError('');
+        return;
+      }
+      showError(result.error);
+    }
+  } catch (e) {
+    showError(e.message);
+  }
+  adminPort.value = S.web.adminPort;
+});

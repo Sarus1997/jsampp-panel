@@ -41,8 +41,22 @@ html[data-motion="off"] .app.is-login::before,html[data-motion="off"] .app.is-lo
   border-top: 1px solid var(--line);
   color: var(--muted);
   text-align: center;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .studio-credit strong { color: var(--ink); }
 html:lang(th) .studio-credit [lang="en"],
 html:not(:lang(th)) .studio-credit [lang="th"] { display: none; }
+
+html[data-font-size="85"] { font-size: 85%; }
+html[data-font-size="90"] { font-size: 90%; }
+html[data-font-size="110"] { font-size: 110%; }
+html[data-font-size="125"] { font-size: 125%; }
+html[data-font-size="150"] { font-size: 150%; }
+#topbar .studio-select {
+  width: auto;
+  min-height: 28px;
+  padding: 3px 7px;
+  font-size: 0.75rem;
+  color: var(--ink);
+  background-color: var(--panel);
+}

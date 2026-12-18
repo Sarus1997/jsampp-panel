@@ -30,7 +30,7 @@ export async function api(path, body) {
 export const authStatus = () => api('auth/status');
 export const authLogin = (username, password) => api('auth/login', { username, password });
 export const authLogout = () => api('auth/logout', {});
-export const authChangePassword = (currentPassword, newPassword) => api('auth/password', { currentPassword, newPassword });
+export const authChangePassword = (currentPassword, newPassword, username) => api('auth/password', { currentPassword, newPassword, username });
 
 export const runSql = (sql, db = S.db, maxRows) => api('sql', { db, sql, maxRows });
 

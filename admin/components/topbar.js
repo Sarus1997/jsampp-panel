@@ -1,4 +1,4 @@
-import { S, store, applyPrefs, hashFor, effectiveTheme, skinMeta, themePreference, motionPreference, setTheme, setSkin, preferredSkin } from '../core/state.js';
+import { S, fontSizes, fontSize, store, applyPrefs, hashFor, effectiveTheme, skinMeta, themePreference, motionPreference, setTheme, setSkin, preferredSkin } from '../core/state.js';
 import { SKINS } from '../core/skins.js';
 import { lang, t } from '../core/i18n.js';
 import { $, el, icon, toast, dialog } from '../core/dom.js';
@@ -41,14 +41,14 @@ export function renderTopbar() {
         if (authed) { renderSide(); renderMain(); } else { route(); }
       },
     }, icon('globe', 13), ' ', curLang === 'th' ? 'TH' : 'EN'),
-    authed ? el('button', {
-      class: 'sm',
-      onclick: () => {
-        store.set('density', density === 'compact' ? 'normal' : 'compact');
-        applyPrefs();
-        renderTopbar();
-      },
-    }, density === 'compact' ? t('density_compact') : t('density_normal')) : null,
+    authed ? el('select', {
+      class: 'studio-select', value: density, 'aria-label': curLang === 'th' ? 'ความหนาแน่น' : 'Density',
+      onchange: e => { store.set('density', e.target.value); applyPrefs(); },
+    }, ['normal', 'compact'].map(v => el('option', { value: v }, t('density_' + v)))) : null,
+    el('select', {
+      class: 'studio-select', value: fontSize(), title: t('font_size'), 'aria-label': t('font_size'),
+      onchange: e => { store.set('fontSize', e.target.value); applyPrefs(); },
+    }, fontSizes.map(v => el('option', { value: v }, 'Aa · ' + v + '%'))),
     el('div', { class: 'appearance-control' },
       icon(theme === 'dark' ? 'moon' : 'sun', 14),
       el('select', {
@@ -65,15 +65,15 @@ export function renderTopbar() {
     authed ? el('button', { class: 'icon-btn sm', title: t('refresh'), onclick: () => route() }, icon('refresh', 14)) : null,
     authed ? el('button', {
       class: 'sm' + (S.auth.isDefault ? ' warn-btn' : ''),
-      title: S.auth.isDefault ? t('change_pass_warn') : t('change_pass'),
+      title: S.auth.isDefault ? t('change_pass_warn') : t('account_title'),
       onclick: () => openChangePasswordModal(() => renderTopbar()),
-    }, icon('key', 13), ' ', t('change_pass')) : null,
+    }, icon('key', 13), ' ', t('account')) : null,
     authed ? el('button', {
       class: 'sm',
       title: t('logout'),
       onclick: async () => {
         try { await authLogout(); } catch (e) { toast(e.message, true); return; }
-        S.auth = { checked: true, authenticated: false, username: 'root', isDefault: S.auth.isDefault };
+        S.auth = { checked: true, authenticated: false, username: S.auth.username, isDefault: S.auth.isDefault };
         S.dbs = []; S.tables = []; S.schema = null;
         toast(t('logged_out'));
         route();

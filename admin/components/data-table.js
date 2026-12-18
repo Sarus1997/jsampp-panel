@@ -32,7 +32,7 @@ export function cellNode(v, link, colName) {
       ' ',
       el('button', {
         class: 'link',
-        style: 'padding:0 4px;font-size:11px;',
+        style: 'padding:0 4px;font-size:0.6875rem;',
         onclick: (e) => { e.stopPropagation(); inspectValueModal(colName, s); },
       }, 'View'),
     ];

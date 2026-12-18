@@ -175,7 +175,7 @@ export const serverViews = {
       el('div', { class: 'kpi-card' }, el('span', { class: 'kpi-label' }, t('db_yours')), el('span', { class: 'kpi-val' }, userDbs.length), el('span', { class: 'kpi-sub' }, `Total ${S.dbs.length}`)),
       el('div', { class: 'kpi-card' }, el('span', { class: 'kpi-label' }, t('db_tables_all')), el('span', { class: 'kpi-val' }, fmtNum(totalTables)), el('span', { class: 'kpi-sub' }, fmtBytes(totalSize))),
       srv?.status ? [
-        el('div', { class: 'kpi-card' }, el('span', { class: 'kpi-label' }, 'MariaDB'), el('span', { class: 'kpi-val', style: 'font-size:16px;' }, srv.version), el('span', { class: 'kpi-sub' }, `:${srv.port} · ${fmtUptime(srv.status.Uptime)}`)),
+        el('div', { class: 'kpi-card' }, el('span', { class: 'kpi-label' }, 'MariaDB'), el('span', { class: 'kpi-val', style: 'font-size:1rem;' }, srv.version), el('span', { class: 'kpi-sub' }, `:${srv.port} · ${fmtUptime(srv.status.Uptime)}`)),
         el('div', { class: 'kpi-card' }, el('span', { class: 'kpi-label' }, 'Connections / Queries'), el('span', { class: 'kpi-val' }, `${srv.status.Threads_connected} conn`), el('span', { class: 'kpi-sub' }, `${fmtNum(srv.status.Questions)} queries`)),
       ] : null);
 
@@ -308,7 +308,7 @@ export const serverViews = {
 
     put(box,
       el('h2', {}, 'Advisor'),
-      el('div', { class: 'adv-grid' }, advice.map((a) => el('div', { class: 'adv-card ' + a.level }, el('strong', {}, a.title), el('p', { style: 'margin-top:4px;font-size:12.5px;' }, a.desc)))),
+      el('div', { class: 'adv-grid' }, advice.map((a) => el('div', { class: 'adv-card ' + a.level }, el('strong', {}, a.title), el('p', { style: 'margin-top:4px;font-size:0.78125rem;' }, a.desc)))),
       el('h2', {}, 'SHOW GLOBAL STATUS'),
       el('div', { class: 'bar' }, filter, cat),
       tblOut);
@@ -408,10 +408,10 @@ export const serverViews = {
 
     put(box,
       el('div', { class: 'kpi-grid' },
-        el('div', { class: 'kpi-card' }, el('span', { class: 'kpi-label' }, 'Version'), el('span', { class: 'kpi-val', style: 'font-size:16px;' }, d.version), el('span', { class: 'kpi-sub' }, `Port ${d.port}`)),
-        el('div', { class: 'kpi-card' }, el('span', { class: 'kpi-label' }, 'Uptime'), el('span', { class: 'kpi-val', style: 'font-size:16px;' }, fmtUptime(d.status.Uptime)), el('span', { class: 'kpi-sub' }, `Threads: ${d.status.Threads_connected}`)),
+        el('div', { class: 'kpi-card' }, el('span', { class: 'kpi-label' }, 'Version'), el('span', { class: 'kpi-val', style: 'font-size:1rem;' }, d.version), el('span', { class: 'kpi-sub' }, `Port ${d.port}`)),
+        el('div', { class: 'kpi-card' }, el('span', { class: 'kpi-label' }, 'Uptime'), el('span', { class: 'kpi-val', style: 'font-size:1rem;' }, fmtUptime(d.status.Uptime)), el('span', { class: 'kpi-sub' }, `Threads: ${d.status.Threads_connected}`)),
         el('div', { class: 'kpi-card' }, el('span', { class: 'kpi-label' }, 'Questions'), el('span', { class: 'kpi-val' }, fmtNum(d.status.Questions)), el('span', { class: 'kpi-sub' }, `Slow: ${d.status.Slow_queries}`)),
-        el('div', { class: 'kpi-card' }, el('span', { class: 'kpi-label' }, 'Traffic'), el('span', { class: 'kpi-val', style: 'font-size:15px;' }, `${fmtBytes(d.status.Bytes_received)} / ${fmtBytes(d.status.Bytes_sent)}`))),
+        el('div', { class: 'kpi-card' }, el('span', { class: 'kpi-label' }, 'Traffic'), el('span', { class: 'kpi-val', style: 'font-size:0.9375rem;' }, `${fmtBytes(d.status.Bytes_received)} / ${fmtBytes(d.status.Bytes_sent)}`))),
       el('h2', {}, 'Engines'), dataTable(['Engine', 'Support', 'Comment'], d.engines),
       el('h2', {}, 'Charsets'), dataTable(['Charset', 'Description', 'Default collation', 'Maxlen'], d.charsets),
       plugins.length ? [el('h2', {}, 'Plugins'), dataTable(['Name', 'Status', 'Type', 'Library', 'License'], plugins)] : null,

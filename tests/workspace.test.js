@@ -207,6 +207,34 @@ test("project supervisor, routing, portal authentication and filesystem protecti
       assert.throws(() => m.save("split", split.config), /Stop/);
     },
   );
+  await t.test("single-site sharing is opt-in, isolated and reversible", async () => {
+    const sharePort = await port();
+    const request = (verb, id, overrides = {}) => fetch(`http://127.0.0.1:${ap}/portal/api/${verb}`, {
+      method: "POST",
+      headers: { ...auth, Origin: `http://127.0.0.1:${ap}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ id, host: "127.0.0.1", port: sharePort, confirm: true, ...overrides }),
+    });
+    assert.equal(m.website.status(), null);
+    assert.equal((await request("share", "static", { confirm: false })).status, 400);
+    assert.equal((await request("share", "static", { port: ap })).status, 400);
+    assert.equal((await request("share", "static", { host: "0.0.0.0" })).status, 400);
+    assert.equal((await request("share", "static")).status, 200);
+    assert.equal((await request("share", "split")).status, 400);
+    assert.equal(await (await req(sharePort, "/")).text(), "static page");
+    for (const url of ["/jsadmin/", "/portal/api/projects", "/.env", "/split/", "/jsampp-project.json"]) {
+      assert.equal((await req(sharePort, url)).status, 404);
+    }
+    assert.equal((await request("unshare", "static")).status, 200);
+    await assert.rejects(req(sharePort, "/"));
+    assert.equal((await request("share", "split")).status, 200);
+    assert.equal(await (await req(sharePort, "/")).text(), "frontend /");
+    assert.equal(await (await req(sharePort, "/api/list?q=1")).text(), "backend /api/list?q=1");
+    assert.equal((await req(sharePort, "/jsadmin/")).status, 404);
+    assert.equal((await req(sharePort, "/portal/")).status, 404);
+    await m.stop("split");
+    assert.equal(m.website.status(), null);
+    await assert.rejects(req(sharePort, "/"));
+  });
   await t.test(
     "combined project dedicated hostname and clean stop",
     async () => {
@@ -225,7 +253,6 @@ test("project supervisor, routing, portal authentication and filesystem protecti
           .status,
         503,
       );
-      await m.stop("split");
       assert.equal((await req(wp, "/split/")).status, 503);
     },
   );

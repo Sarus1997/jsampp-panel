@@ -124,3 +124,26 @@ test('state refresh failure after unsuccessful operation does not leave local bu
   assert.equal(p.el('start-all').disabled,false);
   assert.equal(p.el('error').textContent,'State unavailable');
 });
+
+test('admin port ignores unchanged values and clears validation errors after saving', async () => {
+  const {el, api, state, publish, calls} = await panel();
+  api.setAdminPort = async port => {
+    calls.push(port);
+    state.web.adminPort = port;
+    publish();
+    return {ok:true};
+  };
+  const input = el('admin-port');
+  await input.change();
+  for (const [value, message] of [['', 'adminPortRange'], ['8080', 'adminPortConflict']]) {
+    input.value = value;
+    await input.change();
+    assert.equal(el('error').textContent, message);
+    assert.equal(input.value, 8081);
+  }
+  assert.deepEqual(calls, []);
+  input.value = '8090';
+  await input.change();
+  assert.deepEqual(calls, [8090]);
+  assert.equal(el('error').hidden, true);
+});

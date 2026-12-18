@@ -76,6 +76,13 @@
         <small data-en="Node services">บริการ Node.js</small><strong id="services">—</strong>
       </div>
     </section>
+    <section id="shared-site" hidden aria-live="polite">
+      <div>
+        <strong data-en="Sharing website">กำลังแชร์เว็บไซต์</strong> · <span id="shared-name"></span>
+        <a id="shared-url" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+      <button type="button" id="unshare" class="button" data-en="Stop sharing">ปิดการเข้าถึง</button>
+    </section>
     <div id="message" role="status" aria-live="polite"></div>
     <section class="list-head">
       <h2 data-en="Projects">โปรเจกต์</h2>
@@ -121,6 +128,26 @@
         เสร็จสิ้น
       </button>
     </div>
+  </dialog>
+
+  <dialog id="share-site" aria-labelledby="share-title">
+    <form id="share-form">
+      <div class="dialog-head"><h2 id="share-title" data-en="Share website">เปิดให้เข้าชมเว็บไซต์</h2></div>
+      <strong id="share-name"></strong>
+      <p class="hint" data-en="Choose the computer’s IPv4 address. Use 127.0.0.1 only for local testing or a reverse proxy.">เลือก IPv4 ของเครื่องนี้ ใช้ 127.0.0.1 เฉพาะทดสอบในเครื่องหรือใช้กับ Reverse Proxy</p>
+      <div class="share-fields">
+        <label>IPv4<select id="share-host" required></select></label>
+        <label><span data-en="Site port">พอร์ตเว็บไซต์</span><input id="share-port" type="number" min="1024" max="65535" value="8088" required></label>
+      </div>
+      <p id="share-scope"></p>
+      <p class="hint" data-en="Anyone who can reach this address can use the site and its API. HTTP is unencrypted. Use HTTPS for the Internet. This does not configure your router or firewall.">ทุกคนที่เชื่อมต่อถึง IP และพอร์ตนี้จะใช้เว็บและ API ได้ HTTP ไม่เข้ารหัส ควรใช้ HTTPS สำหรับอินเทอร์เน็ต โปรแกรมไม่ปรับเราเตอร์หรือไฟร์วอลล์ให้</p>
+      <p class="hint" data-en="Closing this tab keeps sharing active. Stop sharing here or stop the web server.">ปิดแท็บแล้วเว็บยังแชร์อยู่ ให้กดปิดการเข้าถึงหรือหยุดเว็บเซิร์ฟเวอร์</p>
+      <div id="share-error" role="alert"></div>
+      <div class="dialog-actions">
+        <button type="button" class="button" data-close="share-site" data-en="Cancel">ยกเลิก</button>
+        <button type="submit" class="primary" id="share-submit" data-en="Start sharing">เปิดให้เข้าชม</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="config">

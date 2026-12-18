@@ -82,12 +82,18 @@ export function setSkin(id) {
   if (!skin.modes.includes(effectiveTheme())) store.set('theme', skin.modes[0]);
   applyPrefs();
 }
+export const fontSizes = ['85', '90', '100', '110', '125', '150'];
+export function fontSize() {
+  const value = store.get('fontSize', '100');
+  return fontSizes.includes(value) ? value : '100';
+}
 export function applyPrefs() {
   const root = document.documentElement;
   root.dataset.skin = skinMeta().id;
   root.dataset.accent = 'skin';
   root.dataset.motion = motionPreference();
   root.dataset.theme = effectiveTheme();
+  root.dataset.fontSize = fontSize();
   root.dataset.density = store.get('density', 'normal');
   root.lang = pick('lang', 'th');
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', effectiveTheme() === 'dark' ? '#1e1e20' : '#f5f5f7');
