@@ -86,3 +86,6 @@ html[data-skin]:not([data-skin="macos"]) {
   .preferences .button { padding: 5px 7px; }
   .project-top { flex-wrap: wrap; }
 }
+
+.portal-credit { margin-top: 8px; font-size: 12px; }
+.portal-credit strong { color: var(--ink); }

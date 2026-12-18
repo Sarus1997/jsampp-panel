@@ -160,6 +160,7 @@ function log(level, msg) {
 function state() {
   const sup = supported();
   return {
+    appVersion: app.getVersion(),
     web: {
       running: !!server,
       transition: webTransition,

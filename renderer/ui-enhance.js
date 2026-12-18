@@ -149,6 +149,9 @@
     }));
   }
   window.addEventListener('prefs:change', () => { if (document.getElementById('settings-dialog')?.open) paintSecurity(); });
+  document.getElementById('about-btn').addEventListener('click', () => {
+    window.openSheet(document.getElementById('about-dialog'));
+  });
   document.getElementById('settings-btn')?.addEventListener('click', () => { window.openSheet(document.getElementById('settings-dialog')); paintSecurity(); });
 
   /* ---------- ตัวหน้าต่าง ---------- */

@@ -66,6 +66,7 @@
         <h1>JSAMPP Panel</h1>
         <p class="subtitle" data-i18n="appSubtitle">เว็บเซิร์ฟเวอร์ JavaScript + MariaDB + DB Admin</p>
       </div>
+      <button id="about-btn" type="button" class="pill-btn" aria-haspopup="dialog" aria-controls="about-dialog" data-i18n="aboutApp">เกี่ยวกับโปรแกรม</button>
     </section>
 
     <section class="workspace-card" aria-labelledby="workspace-title">
@@ -202,6 +203,22 @@
       </div>
     </section>
   </main>
+
+  <dialog id="about-dialog" class="sheet" aria-labelledby="about-heading">
+    <div class="sheet-inner">
+      <header class="sheet-head">
+        <h2 id="about-heading" data-i18n="aboutApp">เกี่ยวกับโปรแกรม</h2>
+        <button class="pill-btn" type="button" data-close-sheet data-i18n="done">เสร็จสิ้น</button>
+      </header>
+      <div class="about-details">
+        <img src="icon.png" width="72" height="72" alt="">
+        <h3>JSAMPP Panel</h3>
+        <p><span data-i18n="aboutVersion">เวอร์ชัน</span> <span id="about-version"></span></p>
+        <p data-i18n="aboutSummary">จัดการโปรเจกต์ Node.js และฐานข้อมูล MariaDB บนเครื่องของคุณผ่าน Project Portal และ DB Studio</p>
+        <p><span data-i18n="aboutDeveloper">พัฒนาโดย</span> <strong>S2R Labs</strong></p>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="settings-dialog" class="sheet" aria-labelledby="settings-heading">
     <form method="dialog" class="sheet-inner">

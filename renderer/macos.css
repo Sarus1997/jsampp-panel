@@ -596,3 +596,10 @@ html[data-vibrancy="1"][data-skin="macos"][data-theme="dark"] {
 html[data-vibrancy="1"][data-skin="macos"] .group-card {
   background: color-mix(in srgb, var(--surface) 88%, transparent);
 }
+#about-btn { margin-inline-start: auto; flex-shrink: 0; }
+#about-dialog { width: min(390px, 92vw); }
+.about-details { padding: 12px 20px 22px; text-align: center; }
+.about-details h3 { margin: 8px 0 0; font-size: 21px; }
+.about-details p { margin: 10px 0 0; line-height: 1.55; color: var(--muted); }
+.about-details h3 + p { margin-top: 2px; font-size: 12px; }
+.about-details strong { color: var(--ink); }

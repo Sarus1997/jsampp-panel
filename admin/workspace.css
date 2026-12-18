@@ -34,3 +34,15 @@ html[data-motion="off"] .app.is-login::before,html[data-motion="off"] .app.is-lo
   #topbar .crumbs { flex-basis:100%; }
   .tabs { max-width:100%; overflow-x:auto; }
 }
+
+.studio-credit {
+  flex: none;
+  padding: 7px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+  font-size: 12px;
+}
+.studio-credit strong { color: var(--ink); }
+html:lang(th) .studio-credit [lang="en"],
+html:not(:lang(th)) .studio-credit [lang="th"] { display: none; }

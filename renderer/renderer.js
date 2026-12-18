@@ -35,6 +35,7 @@ window.showError = showError;
 const upText = (since) => (since ? ` · ${window.fmtUptime(Date.now() - since)}` : '');
 
 function render(s) {
+  $('about-version').textContent = s.appVersion || "";
   S = s;
   const { web, mariadb: m } = s;
   const webBusy = busy.has('web') || busy.has('all') || !!web.transition;
