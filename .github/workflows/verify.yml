@@ -1,4 +1,4 @@
-name: JSampp cross-platform verification
+name: JSAMPP cross-platform verification
 on:
   push:
     branches: ["**"]
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
           cache: npm
       - run: npm ci
       - run: npm test
@@ -28,10 +28,10 @@ jobs:
       - if: runner.os == 'macOS'
         run: npm run dist:core
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - uses: actions/upload-artifact@v4
         with:
-          name: jsampp-${{ runner.os }}
+          name: JSAMPP-${{ runner.os }}
           path: |
             dist/*.exe
             dist/*.dmg
@@ -43,21 +43,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
           cache: npm
       - run: npm ci
         env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       - run: npm test
       - name: Start disposable MariaDB on runner
         run: |
           sudo apt-get update
           sudo apt-get install -y mariadb-server mariadb-client
           sudo systemctl start mariadb
-          sudo mariadb -e "CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY 'jsampp-ci-only'; ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY 'jsampp-ci-only'; GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION;"
-          sudo mariadb -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'jsampp-ci-only';"
+          sudo mariadb -e "CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY 'JSAMPP-ci-only'; ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY 'JSAMPP-ci-only'; GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION;"
+          sudo mariadb -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'JSAMPP-ci-only';"
       - run: npm run test:e2e
         env:
-          JSAMPP_E2E_DISPOSABLE: 'yes'
-          JSAMPP_E2E_DB_PASSWORD: jsampp-ci-only
-          JSAMPP_E2E_DUMP: 'yes'
+          JSAMPP_E2E_DISPOSABLE: "yes"
+          JSAMPP_E2E_DB_PASSWORD: JSAMPP-ci-only
+          JSAMPP_E2E_DUMP: "yes"

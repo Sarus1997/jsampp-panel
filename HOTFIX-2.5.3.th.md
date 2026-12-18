@@ -1,4 +1,4 @@
-# JSampp Workspace v2.5.3 — Next.js startup diagnostics
+# JSAMPP Workspace v2.5.3 — Next.js startup diagnostics
 
 ภาพที่รายงาน: โปรเจกต์ Next.js แสดง backend exited (1) และหน้าเว็บ gateway แสดง Project unavailable. Check Portal for details. ข้อความ gateway 503 ไม่ใช่ stderr ของ Next.js จึงยังยืนยันสาเหตุของเครื่องผู้ใช้ไม่ได้
 

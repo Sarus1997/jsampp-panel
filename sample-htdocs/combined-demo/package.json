@@ -1,1 +1,7 @@
-{"name":"jsampp-combined-demo","private":true,"scripts":{"start":"node server.js"}}
+{
+  "name": "jsampp-combined-demo",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  }
+}

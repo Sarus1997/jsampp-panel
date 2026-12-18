@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Double-click / run: starts JSampp Panel (first run installs the components automatically).
+# Double-click / run: starts JSAMPP Panel (first run installs the components automatically).
 cd "$(dirname "$0")" || exit 1
 if [ ! -x node_modules/.bin/electron ]; then
   if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then

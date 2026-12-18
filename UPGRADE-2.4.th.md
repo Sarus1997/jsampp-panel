@@ -1,4 +1,4 @@
-# JSampp Workspace 2.4.0 — Workspace Tools
+# JSAMPP Workspace 2.4.0 — Workspace Tools
 
 อัปเกรดจาก 2.3.0 โดยรักษา Portal, DB Studio และโครงสร้าง htdocs เดิม ไม่รวมฐานข้อมูลจริง, รหัสผ่าน, CA private key, node_modules หรือ binary installer ไว้ใน ZIP
 
@@ -6,8 +6,8 @@
 
 สำรอง htdocs, mariadb/data และไฟล์ settings.json ของเดิมก่อน (ปิด MariaDB ให้เรียบร้อยก่อนสำเนา physical data) แตก ZIP ไปที่โฟลเดอร์ใหม่ ไม่แตกทับข้อมูลเก่า แอปที่ติดตั้งแบบ Setup.exe ใช้ Documents/JSAdmin ส่วน Source ใช้โฟลเดอร์โปรแกรมเป็นค่าเริ่มต้น; settings.json ใน Electron userData อาจยังชี้ไปที่โฟลเดอร์เดิม ให้ตรวจ Web Root และ dataRoot ก่อนเริ่ม MariaDB ห้ามเปิดสองโปรแกรมกับฐานข้อมูลเดียวกันพร้อมกัน
 
-- Windows: เปิด `Start-JSampp.bat` หรือ `npm ci` แล้ว `npm start`
-- macOS: ติดตั้ง Node.js ที่เข้ากันได้ก่อน ใช้ Terminal `chmod +x Start-JSampp.command && ./Start-JSampp.command` หรือ `npm ci && npm start` ถ้าต้องการ MariaDB บน macOS ใช้ `brew install mariadb` เอง (ไม่ต้อง `brew services start mariadb` หากจะให้ JSampp ควบคุม) โปรแกรมค้นหา Homebrew MariaDB ใน `/opt/homebrew/opt/mariadb` หรือ `/usr/local/opt/mariadb` สำหรับข้อมูลใหม่เท่านั้น; ถ้าไม่พบ ให้ตั้ง `mariadbBasedir` ใน settings.json เป็นโฟลเดอร์ที่มี `bin/mariadbd` และ `bin/mariadb-install-db` อย่าเปลี่ยนเวอร์ชันของฐานข้อมูลจริงโดยไม่มี backup. การติดตั้ง MariaDB แบบดาวน์โหลดอัตโนมัติยังจำกัด Windows x64/Linux x64 ตามระบบเดิม
+- Windows: เปิด `Start-JSAMPP.bat` หรือ `npm ci` แล้ว `npm start`
+- macOS: ติดตั้ง Node.js ที่เข้ากันได้ก่อน ใช้ Terminal `chmod +x Start-JSAMPP.command && ./Start-JSAMPP.command` หรือ `npm ci && npm start` ถ้าต้องการ MariaDB บน macOS ใช้ `brew install mariadb` เอง (ไม่ต้อง `brew services start mariadb` หากจะให้ JSAMPP ควบคุม) โปรแกรมค้นหา Homebrew MariaDB ใน `/opt/homebrew/opt/mariadb` หรือ `/usr/local/opt/mariadb` สำหรับข้อมูลใหม่เท่านั้น; ถ้าไม่พบ ให้ตั้ง `mariadbBasedir` ใน settings.json เป็นโฟลเดอร์ที่มี `bin/mariadbd` และ `bin/mariadb-install-db` อย่าเปลี่ยนเวอร์ชันของฐานข้อมูลจริงโดยไม่มี backup. การติดตั้ง MariaDB แบบดาวน์โหลดอัตโนมัติยังจำกัด Windows x64/Linux x64 ตามระบบเดิม
 - Linux: `npm ci && npm start` (ต้องมี Electron system libraries)
 - จาก Control Panel กด **Open Project Portal > Workspace Tools**. DB Studio/Portal ยังอยู่ที่ `127.0.0.1:8081` โดยค่าเริ่มต้น ต้องใช้ Portal ที่เปิดจาก Panel เพื่อรับ token
 
@@ -15,7 +15,7 @@
 
 Workspace Tools > Backups: กรอกชื่อฐานข้อมูลคั่น comma เช่น `my_app, demo`, ตั้ง interval 1–720 ชั่วโมง, retention 1–365 ไฟล์, เปิด schedule หรือกดสำรองตอนนี้. สำรองแบบ logical dump เป็น `.sql.gz` ผ่าน MariaDB dump client ใน basedir; ต้องเปิด MariaDB. ใช้ `--single-transaction --quick` และรวม routines, events, triggers. สำหรับ InnoDB เป็น snapshot ที่สอดคล้องกันเมื่อไม่มี DDL ระหว่าง dump; ไม่รับประกัน consistency ของ non-transactional tables. ระบบไม่สำรอง users/grants หรือ system schemas; เก็บแยกต่างหากตามความต้องการ. ไฟล์อยู่ใน `<dataRoot>/mariadb/backups/scheduled`. Retention ลบเฉพาะไฟล์ backup ที่สร้างตามรูปแบบชื่อของระบบ หลังสร้างไฟล์ใหม่สำเร็จ. ไม่ลบ backup physical ก่อน upgrade.
 
-ทำงานเมื่อ JSampp เปิดและ MariaDB ทำงานเท่านั้น ไม่ใช่ OS scheduler; เมื่อปิดโปรแกรมจะรอการสำรองที่กำลังทำอยู่. ถ้าผิดพลาด จะบันทึก error และลองรอบถัดไป. Backups ไม่เข้ารหัส; ปกป้องโฟลเดอร์และสำเนานอกเครื่อง. Restore ยังเป็น manual: แตก `.sql.gz` เป็น `.sql` แล้ว import ด้วย DB Studio หรือ MariaDB client ไปยัง instance ทดสอบก่อน ตรวจชื่อ schema ใน dump และระวังเขียนทับข้อมูล. ไม่แนะนำ restore ทับ production.
+ทำงานเมื่อ JSAMPP เปิดและ MariaDB ทำงานเท่านั้น ไม่ใช่ OS scheduler; เมื่อปิดโปรแกรมจะรอการสำรองที่กำลังทำอยู่. ถ้าผิดพลาด จะบันทึก error และลองรอบถัดไป. Backups ไม่เข้ารหัส; ปกป้องโฟลเดอร์และสำเนานอกเครื่อง. Restore ยังเป็น manual: แตก `.sql.gz` เป็น `.sql` แล้ว import ด้วย DB Studio หรือ MariaDB client ไปยัง instance ทดสอบก่อน ตรวจชื่อ schema ใน dump และระวังเขียนทับข้อมูล. ไม่แนะนำ restore ทับ production.
 
 ## 2. Node.js Runtime Manager
 
@@ -25,7 +25,7 @@ Workspace Tools > Node.js: ดู LTS releases จาก nodejs.org หรือ
 
 Workspace Tools > Local HTTPS: เปิดที่ port 8443 โดยค่าเริ่มต้น. สร้าง CA ต่อเครื่องและ leaf certificate อายุ 180 วันสำหรับ localhost และโดเมนโปรเจกต์ที่ค้นพบ. เปิดเฉพาะ 127.0.0.1; Web HTTP เดิมยังใช้งานได้. HTTPS ไม่ครอบคลุม DB Studio/Portal ซึ่งยังแยก origin เดิมและไม่ให้โปรเจกต์ proxy เข้า admin port. กดอัปเดตใบรับรองเมื่อเพิ่มโปรเจกต์หรือใกล้หมดอายุ. Download Local CA (.pem) เป็น public cert เท่านั้น. ห้ามส่ง ca-key.pem ให้ผู้อื่น.
 
-ก่อน trust ตรวจว่าไฟล์ CA มาจากโปรแกรมของตนเอง. Windows: เปิด Certificate Manager สำหรับ Current User (`certmgr.msc`) และ Import CA เข้า Trusted Root Certification Authorities (อาจเปลี่ยนนามสกุลไฟล์เป็น .cer สำหรับ UI). macOS: เปิด Keychain Access, import CA ลง login keychain และกำหนด trust สำหรับ SSL ตามความจำเป็น. Browser บางตัวมี trust store ของตัวเอง. อย่าปิด certificate validation. ถอน trust เมื่อเลิกใช้; การปิด HTTPS ไม่ถอน trust โดยอัตโนมัติ. หาก CA เสียหาย/หมดอายุ ให้ถอนใบเก่าออกจาก trust store ก่อน ปิด JSampp และสำรอง/ย้ายโฟลเดอร์ `local-ca` ใน userData แล้วเปิดสร้างใหม่. CA private key อยู่ใน userData/local-ca และได้รับสิทธิ์ไฟล์จำกัดบน POSIX; โปรแกรมอื่นที่รันด้วยสิทธิ์บัญชีเดียวกันยังเข้าถึงได้. ไม่ใช้กับ production.
+ก่อน trust ตรวจว่าไฟล์ CA มาจากโปรแกรมของตนเอง. Windows: เปิด Certificate Manager สำหรับ Current User (`certmgr.msc`) และ Import CA เข้า Trusted Root Certification Authorities (อาจเปลี่ยนนามสกุลไฟล์เป็น .cer สำหรับ UI). macOS: เปิด Keychain Access, import CA ลง login keychain และกำหนด trust สำหรับ SSL ตามความจำเป็น. Browser บางตัวมี trust store ของตัวเอง. อย่าปิด certificate validation. ถอน trust เมื่อเลิกใช้; การปิด HTTPS ไม่ถอน trust โดยอัตโนมัติ. หาก CA เสียหาย/หมดอายุ ให้ถอนใบเก่าออกจาก trust store ก่อน ปิด JSAMPP และสำรอง/ย้ายโฟลเดอร์ `local-ca` ใน userData แล้วเปิดสร้างใหม่. CA private key อยู่ใน userData/local-ca และได้รับสิทธิ์ไฟล์จำกัดบน POSIX; โปรแกรมอื่นที่รันด้วยสิทธิ์บัญชีเดียวกันยังเข้าถึงได้. ไม่ใช้กับ production.
 
 ## 4. Plugins (API v1)
 
@@ -37,7 +37,7 @@ Workspace Tools > Plugins: วาง JSON manifest ตัวอย่างจ�
 
 ## 6. Electron และ E2E verification
 
-`npm test` รัน Node unit/integration tests ไม่ต้องมี Electron/MariaDB. `npm run test:electron` ใช้ Electron จริง เปิด BrowserWindow และทดสอบ renderer isolation, เปิด Portal/ปิด service ด้วย temporary data root. `npm run dist` สร้าง Windows NSIS; `npm run dist:mac` สร้าง macOS DMG บน macOS. GitHub Actions `.github/workflows/verify.yml` มี jobs สำหรับ Windows/macOS smoke + build และ Node.js/MariaDB E2E บน Linux. อัปโหลด source ไป GitHub (อย่าอัปโหลดข้อมูลส่วนตัว) แล้วเปิด Actions > JSampp cross-platform verification > Run workflow. Build artifacts อยู่ใน job artifacts หาก workflow ผ่าน. DMG/EXE ยังไม่ sign/notarize; สำหรับแจกจ่ายจริงต้องทำ signing/notarization ด้วย credentials ของเจ้าของโปรเจกต์.
+`npm test` รัน Node unit/integration tests ไม่ต้องมี Electron/MariaDB. `npm run test:electron` ใช้ Electron จริง เปิด BrowserWindow และทดสอบ renderer isolation, เปิด Portal/ปิด service ด้วย temporary data root. `npm run dist` สร้าง Windows NSIS; `npm run dist:mac` สร้าง macOS DMG บน macOS. GitHub Actions `.github/workflows/verify.yml` มี jobs สำหรับ Windows/macOS smoke + build และ Node.js/MariaDB E2E บน Linux. อัปโหลด source ไป GitHub (อย่าอัปโหลดข้อมูลส่วนตัว) แล้วเปิด Actions > JSAMPP cross-platform verification > Run workflow. Build artifacts อยู่ใน job artifacts หาก workflow ผ่าน. DMG/EXE ยังไม่ sign/notarize; สำหรับแจกจ่ายจริงต้องทำ signing/notarization ด้วย credentials ของเจ้าของโปรเจกต์.
 
 สำหรับ E2E เอง ใช้ MariaDB local disposable instance ที่ root ผ่าน TCP ได้ ตั้ง `JSAMPP_E2E_DISPOSABLE=yes`, `JSAMPP_E2E_DB_PASSWORD` และ `JSAMPP_E2E_DB_PORT` (default 3306), `JSAMPP_E2E_DUMP=yes` ถ้าต้องการทดสอบ dump จริง และ `JSAMPP_E2E_MARIADB_BASE` ถ้า dump client ไม่อยู่ใน `/usr/bin`. รัน `npm run test:e2e`. สคริปต์ใช้สำเนา fullstack-demo กับ API ทดสอบ สร้าง database/account ชั่วคราว ตรวจ frontend + API POST/GET + SQL query + optional gzip backup แล้วลบเฉพาะ database/account ที่สร้าง ห้ามชี้ไป production.
 

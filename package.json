@@ -1,8 +1,8 @@
 {
   "name": "jsampp",
-  "productName": "JSampp Panel",
+  "productName": "JSAMPP Panel",
   "version": "2.6.0",
-  "description": "\u0e41\u0e1c\u0e07\u0e04\u0e27\u0e1a\u0e04\u0e38\u0e21\u0e2a\u0e44\u0e15\u0e25\u0e4c XAMPP: \u0e40\u0e27\u0e47\u0e1a\u0e40\u0e0b\u0e34\u0e23\u0e4c\u0e1f\u0e40\u0e27\u0e2d\u0e23\u0e4c JavaScript + MariaDB + DB Admin",
+  "description": "แผงควบคุมสไตล์ XAMPP: เว็บเซิร์ฟเวอร์ JavaScript + MariaDB + DB Admin",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -56,18 +56,18 @@
       "node_modules/esbuild/**",
       "node_modules/@esbuild/**"
     ],
-    "productName": "JSampp Panel",
+    "productName": "JSAMPP Panel",
     "mac": {
       "target": "dmg",
       "icon": "build/icon.icns",
       "category": "public.app-category.developer-tools",
-      "artifactName": "JSampp-macOS-${version}-${arch}.${ext}"
+      "artifactName": "JSAMPP-macOS-${version}-${arch}.${ext}"
     },
     "linux": {
       "target": "AppImage",
       "icon": "build/icon.png",
       "category": "Development",
-      "artifactName": "JSampp-Linux-${version}-${arch}.${ext}"
+      "artifactName": "JSAMPP-Linux-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -76,10 +76,10 @@
       "deleteAppDataOnUninstall": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "artifactName": "JSampp-Offline-${version}-${arch}.${ext}"
+      "artifactName": "JSAMPP-Offline-${version}-${arch}.${ext}"
     },
     "portable": {
-      "artifactName": "JSampp-Portable-${version}-${arch}.${ext}"
+      "artifactName": "JSAMPP-Portable-${version}-${arch}.${ext}"
     }
   },
   "dependencies": {

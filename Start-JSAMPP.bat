@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title JSampp Panel
+title JSAMPP Panel
 
 rem ---- 1) need Node.js (only for the first-time install) ----
 if exist "node_modules\electron\dist\electron.exe" goto run

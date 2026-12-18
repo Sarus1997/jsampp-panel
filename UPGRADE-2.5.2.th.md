@@ -1,4 +1,4 @@
-# JSampp Workspace 2.5.2 — DB Studio
+# JSAMPP Workspace 2.5.2 — DB Studio
 
 ## ธีมและ UX/UI
 - เลือก Light, Dark หรือ System ได้โดยตรงจากแถบด้านบน ทั้งหน้า login และหน้าจัดการฐานข้อมูล
@@ -16,7 +16,7 @@
 - คง hotfix Start/Stop จาก 2.5.1 และการแยก DB Studio origin เดิม
 
 ## Upgrade
-สำรองข้อมูลและหยุด JSampp ให้เรียบร้อยก่อน หากใช้ source ให้แทนที่โฟลเดอร์ `admin/` ด้วยรุ่นใหม่ทั้งหมด รวมทั้ง `package.json`, `package-lock.json`, `portal/index.html` จาก ZIP (และ `main.js`, `renderer/` หากยังใช้ 2.5.0) โดยไม่แตะ htdocs, MariaDB, settings หรือ userData แล้วเปิดโปรแกรมใหม่ ลองรีเฟรช DB Studio ด้วย Ctrl+F5
+สำรองข้อมูลและหยุด JSAMPP ให้เรียบร้อยก่อน หากใช้ source ให้แทนที่โฟลเดอร์ `admin/` ด้วยรุ่นใหม่ทั้งหมด รวมทั้ง `package.json`, `package-lock.json`, `portal/index.html` จาก ZIP (และ `main.js`, `renderer/` หากยังใช้ 2.5.0) โดยไม่แตะ htdocs, MariaDB, settings หรือ userData แล้วเปิดโปรแกรมใหม่ ลองรีเฟรช DB Studio ด้วย Ctrl+F5
 หากติดตั้ง EXE/DMG ให้ build และติดตั้งรุ่นใหม่ตาม RELEASE-2.5.th.md ไม่ใช่การเขียนทับไฟล์ฐานข้อมูล
 
 ## Verification

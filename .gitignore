@@ -9,6 +9,7 @@ admin-auth.json
 **/.env
 **/.env.local
 **/jsampp-project.json
+**/JSAMPP-project.json
 
 !sample-htdocs/**/jsampp-project.json
 local-ca/

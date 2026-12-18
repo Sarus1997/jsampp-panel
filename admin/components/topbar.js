@@ -23,7 +23,7 @@ export function renderTopbar() {
       el('span', { class: 'sep' }, '›'),
       el('span', { class: 'cur' }, S.table),
     ] : null,
-  ] : [el('span', { class: 'cur' }, 'JSampp DB Studio')];
+  ] : [el('span', { class: 'cur' }, 'JSAMPP DB Studio')];
 
   const nodes = [
     el('div', { class: 'crumbs' }, crumbs),
@@ -56,10 +56,12 @@ export function renderTopbar() {
         title: curLang === 'th' ? 'เลือกธีมสว่าง มืด หรือระบบ' : 'Choose light, dark or system',
         value: themePreference(),
         onchange: (e) => { setTheme(e.target.value); renderTopbar(); $('#topbar .appearance-select')?.focus(); },
-      }, [['light','สว่าง','Light'],['dark','มืด','Dark'],['auto','ตามระบบ','System']].map(([v,th,en]) => el('option',{value:v},curLang==='th'?th:en))),
-      el('button', { class:'icon-btn sm appearance-settings', title: curLang==='th'?'ตั้งค่ารูปลักษณ์':'Appearance settings',
-        'aria-label':curLang==='th'?'ตั้งค่ารูปลักษณ์':'Appearance settings',
-        onclick: () => openAppearance() }, icon('gear',14))),
+      }, [['light', 'สว่าง', 'Light'], ['dark', 'มืด', 'Dark'], ['auto', 'ตามระบบ', 'System']].map(([v, th, en]) => el('option', { value: v }, curLang === 'th' ? th : en))),
+      el('button', {
+        class: 'icon-btn sm appearance-settings', title: curLang === 'th' ? 'ตั้งค่ารูปลักษณ์' : 'Appearance settings',
+        'aria-label': curLang === 'th' ? 'ตั้งค่ารูปลักษณ์' : 'Appearance settings',
+        onclick: () => openAppearance()
+      }, icon('gear', 14))),
     authed ? el('button', { class: 'icon-btn sm', title: t('refresh'), onclick: () => route() }, icon('refresh', 14)) : null,
     authed ? el('button', {
       class: 'sm' + (S.auth.isDefault ? ' warn-btn' : ''),
@@ -70,7 +72,7 @@ export function renderTopbar() {
       class: 'sm',
       title: t('logout'),
       onclick: async () => {
-        try { await authLogout(); } catch (e) { toast(e.message,true); return; }
+        try { await authLogout(); } catch (e) { toast(e.message, true); return; }
         S.auth = { checked: true, authenticated: false, username: 'root', isDefault: S.auth.isDefault };
         S.dbs = []; S.tables = []; S.schema = null;
         toast(t('logged_out'));
@@ -82,18 +84,22 @@ export function renderTopbar() {
   $('#topbar').replaceChildren(...nodes);
 }
 function openAppearance() {
-  const L = (th,en) => lang()==='th'?th:en;
-  const active = el('p',{class:'muted',role:'status'});
-  const preview = () => { active.textContent = L('ธีมที่แสดง: ','Active theme: ') + skinMeta().id + ' · ' + effectiveTheme(); renderTopbar(); };
-  const skins = el('select', {value:preferredSkin().id,'aria-label':L('ธีม','Theme'),
-    onchange:e=>{setSkin(e.target.value);preview();}},
-    SKINS.map(s=>el('option',{value:s.id},lang()==='th'?s.th:s.en)));
-  const motion = el('select',{value:motionPreference(),'aria-label':L('แอนิเมชัน','Motion'),
-    onchange:e=>{store.set('motion',e.target.value);applyPrefs();}},
-    [['full','ลื่นไหล','Full'],['calm','ลดการเคลื่อนไหว','Reduced'],['off','ปิด','Off']].map(([v,th,en])=>el('option',{value:v},L(th,en))));
-  const reset = el('button',{onclick:()=>{store.set('skin','macos');setTheme('light');store.set('motion','full');applyPrefs();skins.value='macos';motion.value='full';preview();}},L('คืนค่า macOS Light','Reset to macOS Light'));
-  const dlg = dialog(L('รูปลักษณ์','Appearance'),el('div',{class:'appearance-form'},
-    el('label',{},L('ธีม','Theme'),skins),active,el('label',{},L('แอนิเมชัน','Motion'),motion)),[reset]);
+  const L = (th, en) => lang() === 'th' ? th : en;
+  const active = el('p', { class: 'muted', role: 'status' });
+  const preview = () => { active.textContent = L('ธีมที่แสดง: ', 'Active theme: ') + skinMeta().id + ' · ' + effectiveTheme(); renderTopbar(); };
+  const skins = el('select', {
+    value: preferredSkin().id, 'aria-label': L('ธีม', 'Theme'),
+    onchange: e => { setSkin(e.target.value); preview(); }
+  },
+    SKINS.map(s => el('option', { value: s.id }, lang() === 'th' ? s.th : s.en)));
+  const motion = el('select', {
+    value: motionPreference(), 'aria-label': L('แอนิเมชัน', 'Motion'),
+    onchange: e => { store.set('motion', e.target.value); applyPrefs(); }
+  },
+    [['full', 'ลื่นไหล', 'Full'], ['calm', 'ลดการเคลื่อนไหว', 'Reduced'], ['off', 'ปิด', 'Off']].map(([v, th, en]) => el('option', { value: v }, L(th, en))));
+  const reset = el('button', { onclick: () => { store.set('skin', 'macos'); setTheme('light'); store.set('motion', 'full'); applyPrefs(); skins.value = 'macos'; motion.value = 'full'; preview(); } }, L('คืนค่า macOS Light', 'Reset to macOS Light'));
+  const dlg = dialog(L('รูปลักษณ์', 'Appearance'), el('div', { class: 'appearance-form' },
+    el('label', {}, L('ธีม', 'Theme'), skins), active, el('label', {}, L('แอนิเมชัน', 'Motion'), motion)), [reset]);
   preview();
-  dlg.addEventListener('close',()=>$('#topbar .appearance-settings')?.focus());
+  dlg.addEventListener('close', () => $('#topbar .appearance-settings')?.focus());
 }

@@ -1,4 +1,4 @@
-JSampp Panel 2.6.0 | 2026-12-18
+JSAMPP Panel 2.6.0 | 2026-12-18
 Host Linux x64, Node.js 24.24.0, Electron 44.12.2
 
 PASS   npm ci (400 packages, dependency deprecation warnings)

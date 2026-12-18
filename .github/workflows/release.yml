@@ -1,7 +1,7 @@
-name: Package and release JSampp
+name: Package and release JSAMPP
 on:
   push:
-    tags: ['v*.*.*']
+    tags: ["v*.*.*"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
           architecture: ${{ matrix.arch }}
           cache: npm
       - run: npm ci
@@ -66,12 +66,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $setup = Get-ChildItem dist/JSampp-Offline-*.exe | Select-Object -First 1
+          $setup = Get-ChildItem dist/JSAMPP-Offline-*.exe | Select-Object -First 1
           if (!$setup) { throw 'Offline installer missing' }
-          $dest = Join-Path $env:RUNNER_TEMP 'JSamppInstall'
+          $dest = Join-Path $env:RUNNER_TEMP 'JSAMPPInstall'
           $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S /D=$dest" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Install failed: $($p.ExitCode)" }
-          $exe = Join-Path $dest 'JSampp Panel.exe'
+          $exe = Join-Path $dest 'JSAMPP Panel.exe'
           npm run test:packaged -- "$exe"
           if ($LASTEXITCODE -ne 0) { throw 'Installed app failed' }
       - name: Mount DMG and test installed app
@@ -79,14 +79,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mount="$RUNNER_TEMP/jsampp-mount"
+          mount="$RUNNER_TEMP/JSAMPP-mount"
           mkdir -p "$mount"
           dmg=$(find dist -maxdepth 1 -name '*.dmg' -print -quit)
           test -n "$dmg"
           hdiutil attach "$dmg" -nobrowse -mountpoint "$mount"
           trap 'hdiutil detach "$mount"' EXIT
-          ditto "$mount/JSampp Panel.app" "$RUNNER_TEMP/JSampp Panel.app"
-          npm run test:packaged -- "$RUNNER_TEMP/JSampp Panel.app/Contents/MacOS/JSampp Panel"
+          ditto "$mount/JSAMPP Panel.app" "$RUNNER_TEMP/JSAMPP Panel.app"
+          npm run test:packaged -- "$RUNNER_TEMP/JSAMPP Panel.app/Contents/MacOS/JSAMPP Panel"
       - name: Collect installers and web payload
         shell: bash
         run: node scripts/collect-release.js
@@ -103,23 +103,23 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
           cache: npm
       - run: npm ci
         env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       - run: npm test
       - name: Disposable MariaDB
         run: |
           sudo apt-get update
           sudo apt-get install -y mariadb-server mariadb-client
           sudo systemctl start mariadb
-          sudo mariadb -e "CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY 'jsampp-ci-only'; ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY 'jsampp-ci-only'; GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; ALTER USER 'root'@'localhost' IDENTIFIED BY 'jsampp-ci-only';"
+          sudo mariadb -e "CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY 'JSAMPP-ci-only'; ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY 'JSAMPP-ci-only'; GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; ALTER USER 'root'@'localhost' IDENTIFIED BY 'JSAMPP-ci-only';"
       - run: npm run test:e2e
         env:
-          JSAMPP_E2E_DISPOSABLE: 'yes'
-          JSAMPP_E2E_DB_PASSWORD: jsampp-ci-only
-          JSAMPP_E2E_DUMP: 'yes'
+          JSAMPP_E2E_DISPOSABLE: "yes"
+          JSAMPP_E2E_DB_PASSWORD: JSAMPP-ci-only
+          JSAMPP_E2E_DUMP: "yes"
   publish:
     if: github.ref_type == 'tag'
     needs: [build, integration]
@@ -141,4 +141,4 @@ jobs:
           cd assets
           sha256sum -- * > SHA256SUMS.txt
           # Draft by design: review signatures, licenses and install results before making public.
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "JSampp Workspace $TAG" --generate-notes ./*
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "JSAMPP Workspace $TAG" --generate-notes ./*

@@ -1,18 +1,251 @@
-const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');const net=require('node:net');const {Projects}=require('../lib/projects');const {createJsServer}=require('../server-core');const {createControlServer}=require('../lib/control-server');
-const port=()=>new Promise((resolve,reject)=>{const s=net.createServer();s.once('error',reject);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
-const wait=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,100));}throw Error('wait timeout');};
-const req=(p,url,opts={})=>new Promise((resolve,reject)=>{const q=require('node:http').request({host:'127.0.0.1',port:p,path:url,method:opts.method||'GET',headers:{Host:`localhost:${p}`,...opts.headers}},r=>{const a=[];r.on('data',c=>a.push(c));r.on('end',()=>resolve({status:r.statusCode,headers:{get:k=>r.headers[k.toLowerCase()]},text:async()=>Buffer.concat(a).toString()}));});q.on('error',reject);q.end(opts.body);});
-function fixture(root,dir,label){const d=path.join(root,dir);fs.mkdirSync(d,{recursive:true});fs.writeFileSync(path.join(d,'package.json'),JSON.stringify({name:'fixture',scripts:{start:'node server.js'}}));fs.writeFileSync(path.join(d,'server.js'),`require('node:http').createServer((q,r)=>r.end(${JSON.stringify(label)}+' '+q.url)).listen(Number(process.env.PORT),'127.0.0.1')`);}
- test('project supervisor, routing, portal authentication and filesystem protection',async t=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'jsampp-test-'));const outside=path.join(root,'..','jsampp-secret-'+process.pid);fs.writeFileSync(outside,'secret');const wp=await port(),ap=await port(),fp=await port(),bp=await port(),cp=await port();
- fixture(root,'split/frontend','frontend');fixture(root,'split/backend','backend');fixture(root,'combined','combined');fs.mkdirSync(path.join(root,'static'));fs.writeFileSync(path.join(root,'static','index.html'),'static page');fs.writeFileSync(path.join(root,'static','.env'),'secret');let symlinks=true;try{fs.symlinkSync(outside,path.join(root,'static','escape.txt'));fs.symlinkSync(outside,path.join(root,'escape.txt'));}catch(e){if(process.platform!=='win32')throw e;symlinks=false;}
- const m=new Projects({root,port:wp});const split=m.get('split');split.config.services.forEach(s=>{s.port=s.role==='frontend'?fp:bp;s.install=false;});m.save('split',{...split.config,mount:'path',keepPrefix:false});const combined=m.get('combined');m.save('combined',{...combined.config,services:combined.config.services.map(s=>({...s,port:cp,install:false}))});
- const c=createControlServer({port:ap,projects:m,adminDir:root,log:()=>{},handleAdmin:({res})=>res.end('admin')});const w=createJsServer({root,port:wp,projects:m,adminUrl:c.adminUrl});await c.start();await w.start();t.after(async()=>{await Promise.all([m.stopAll(),w.stop(),c.stop()]);fs.rmSync(root,{recursive:true,force:true});fs.rmSync(outside,{force:true});});
- const token=new URL(c.url).hash.slice(1),auth={Authorization:'Bearer '+token};
- await t.test('detect split, combined and static',()=>{assert.equal(m.scan().length,3);assert.equal(m.get('split').config.services.length,2);assert.equal(m.get('combined').config.services[0].role,'app');assert.equal(m.get('static').config.publicDir,'.');});
- await t.test('reject unauthorized portal and wrong host/origin',async()=>{assert.equal((await fetch(`http://127.0.0.1:${ap}/portal/api/projects`)).status,401);assert.equal((await fetch(`http://127.0.0.1:${ap}/portal/api/projects`,{headers:{...auth,Origin:'http://localhost:9999'}})).status,403);assert.equal((await req(ap,'/portal/api/projects',{headers:auth})).status,403);assert.equal((await fetch(`http://127.0.0.1:${ap}/portal/api/projects`,{headers:auth})).status,200);});
- await t.test('admin redirect, hidden files, symlink rejection, encoded separator rejection',async()=>{assert.equal((await req(wp,'/jsadmin/')).headers.get('location'),c.adminUrl);assert.equal((await req(wp,'/split/backend/package.json')).status,404);assert.equal((await req(wp,'/split%2fbackend/server.js')).status,400);if(symlinks)assert.equal((await req(wp,'/escape.txt')).status,403);const host=m.get('static').host;assert.equal(await (await req(wp,'/',{headers:{Host:`${host}:${wp}`}})).text(),'static page');assert.equal((await req(wp,'/.env',{headers:{Host:`${host}:${wp}`}})).status,404);assert.equal((await req(wp,'/escape.txt',{headers:{Host:`${host}:${wp}`}})).status,404);});
- await t.test('explicit trust, one-click split start, front and API forwarding',async()=>{await assert.rejects(m.start('split'),/trust/);assert.equal((await req(wp,'/split/')).status,503);const r=await fetch(`http://127.0.0.1:${ap}/portal/api/start`,{method:'POST',headers:{...auth,Origin:`http://127.0.0.1:${ap}`,'Content-Type':'application/json'},body:JSON.stringify({id:'split',trust:true})});assert.equal(r.status,200);await wait(()=>m.jobs.get('split')?.state==='running');assert.equal(await (await req(wp,'/split/')).text(),'frontend /');assert.equal(await (await req(wp,'/split/api/test?q=1')).text(),'backend /api/test?q=1');assert.throws(()=>m.save('split',split.config),/Stop/);});
- await t.test('combined project dedicated hostname and clean stop',async()=>{await m.start('combined',{trust:true});await wait(()=>m.jobs.get('combined')?.state==='running');const host=m.get('combined').host;assert.equal(await (await req(wp,'/hello',{headers:{Host:`${host}:${wp}`}})).text(),'combined /hello');await m.stop('combined');assert.equal((await req(wp,'/hello',{headers:{Host:`${host}:${wp}`}})).status,503);await m.stop('split');assert.equal((await req(wp,'/split/')).status,503);});
- await t.test('reject external working folder or invalid config',()=>{const c=m.get('combined').config;assert.throws(()=>m.save('combined',{...c,services:[{...c.services[0],dir:'../../'}]}),/outside/);assert.throws(()=>m.save('combined',{...c,services:[{...c.services[0],script:'start & whoami'}]}),/Invalid/);});
- });
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const net = require("node:net");
+const { Projects } = require("../lib/projects");
+const { createJsServer } = require("../server-core");
+const { createControlServer } = require("../lib/control-server");
+const port = () =>
+  new Promise((resolve, reject) => {
+    const s = net.createServer();
+    s.once("error", reject);
+    s.listen(0, "127.0.0.1", () => {
+      const p = s.address().port;
+      s.close(() => resolve(p));
+    });
+  });
+const wait = async (fn) => {
+  for (let i = 0; i < 100; i++) {
+    if (fn()) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw Error("wait timeout");
+};
+const req = (p, url, opts = {}) =>
+  new Promise((resolve, reject) => {
+    const q = require("node:http").request(
+      {
+        host: "127.0.0.1",
+        port: p,
+        path: url,
+        method: opts.method || "GET",
+        headers: { Host: `localhost:${p}`, ...opts.headers },
+      },
+      (r) => {
+        const a = [];
+        r.on("data", (c) => a.push(c));
+        r.on("end", () =>
+          resolve({
+            status: r.statusCode,
+            headers: { get: (k) => r.headers[k.toLowerCase()] },
+            text: async () => Buffer.concat(a).toString(),
+          }),
+        );
+      },
+    );
+    q.on("error", reject);
+    q.end(opts.body);
+  });
+function fixture(root, dir, label) {
+  const d = path.join(root, dir);
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(
+    path.join(d, "package.json"),
+    JSON.stringify({ name: "fixture", scripts: { start: "node server.js" } }),
+  );
+  fs.writeFileSync(
+    path.join(d, "server.js"),
+    `require('node:http').createServer((q,r)=>r.end(${JSON.stringify(label)}+' '+q.url)).listen(Number(process.env.PORT),'127.0.0.1')`,
+  );
+}
+test("project supervisor, routing, portal authentication and filesystem protection", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "jsampp-test-"));
+  const outside = path.join(root, "..", "jsampp-secret-" + process.pid);
+  fs.writeFileSync(outside, "secret");
+  const wp = await port(),
+    ap = await port(),
+    fp = await port(),
+    bp = await port(),
+    cp = await port();
+  fixture(root, "split/frontend", "frontend");
+  fixture(root, "split/backend", "backend");
+  fixture(root, "combined", "combined");
+  fs.mkdirSync(path.join(root, "static"));
+  fs.writeFileSync(path.join(root, "static", "index.html"), "static page");
+  fs.writeFileSync(path.join(root, "static", ".env"), "secret");
+  let symlinks = true;
+  try {
+    fs.symlinkSync(outside, path.join(root, "static", "escape.txt"));
+    fs.symlinkSync(outside, path.join(root, "escape.txt"));
+  } catch (e) {
+    if (process.platform !== "win32") throw e;
+    symlinks = false;
+  }
+  const m = new Projects({ root, port: wp });
+  const split = m.get("split");
+  split.config.services.forEach((s) => {
+    s.port = s.role === "frontend" ? fp : bp;
+    s.install = false;
+  });
+  m.save("split", { ...split.config, mount: "path", keepPrefix: false });
+  const combined = m.get("combined");
+  m.save("combined", {
+    ...combined.config,
+    services: combined.config.services.map((s) => ({
+      ...s,
+      port: cp,
+      install: false,
+    })),
+  });
+  const c = createControlServer({
+    port: ap,
+    projects: m,
+    adminDir: root,
+    log: () => { },
+    handleAdmin: ({ res }) => res.end("admin"),
+  });
+  const w = createJsServer({
+    root,
+    port: wp,
+    projects: m,
+    adminUrl: c.adminUrl,
+  });
+  await c.start();
+  await w.start();
+  t.after(async () => {
+    await Promise.all([m.stopAll(), w.stop(), c.stop()]);
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(outside, { force: true });
+  });
+  const token = new URL(c.url).hash.slice(1),
+    auth = { Authorization: "Bearer " + token };
+  await t.test("detect split, combined and static", () => {
+    assert.ok(fs.readdirSync(path.join(root, "split")).includes("jsampp-project.json"));
+    assert.equal(m.get("split").config.mount, "path");
+    assert.equal(m.scan().length, 3);
+    assert.equal(m.get("split").config.services.length, 2);
+    assert.equal(m.get("combined").config.services[0].role, "app");
+    assert.equal(m.get("static").config.publicDir, ".");
+  });
+  await t.test("reject unauthorized portal and wrong host/origin", async () => {
+    assert.equal(
+      (await fetch(`http://127.0.0.1:${ap}/portal/api/projects`)).status,
+      401,
+    );
+    assert.equal(
+      (
+        await fetch(`http://127.0.0.1:${ap}/portal/api/projects`, {
+          headers: { ...auth, Origin: "http://localhost:9999" },
+        })
+      ).status,
+      403,
+    );
+    assert.equal(
+      (await req(ap, "/portal/api/projects", { headers: auth })).status,
+      403,
+    );
+    assert.equal(
+      (
+        await fetch(`http://127.0.0.1:${ap}/portal/api/projects`, {
+          headers: auth,
+        })
+      ).status,
+      200,
+    );
+  });
+  await t.test(
+    "admin redirect, hidden files, symlink rejection, encoded separator rejection",
+    async () => {
+      assert.equal(
+        (await req(wp, "/jsadmin/")).headers.get("location"),
+        c.adminUrl,
+      );
+      assert.equal((await req(wp, "/split/backend/package.json")).status, 404);
+      assert.equal((await req(wp, "/split%2fbackend/server.js")).status, 400);
+      if (symlinks) assert.equal((await req(wp, "/escape.txt")).status, 403);
+      const host = m.get("static").host;
+      assert.equal(
+        await (
+          await req(wp, "/", { headers: { Host: `${host}:${wp}` } })
+        ).text(),
+        "static page",
+      );
+      assert.equal(
+        (await req(wp, "/.env", { headers: { Host: `${host}:${wp}` } })).status,
+        404,
+      );
+      assert.equal(
+        (await req(wp, "/escape.txt", { headers: { Host: `${host}:${wp}` } }))
+          .status,
+        404,
+      );
+    },
+  );
+  await t.test(
+    "explicit trust, one-click split start, front and API forwarding",
+    async () => {
+      await assert.rejects(m.start("split"), /trust/);
+      assert.equal((await req(wp, "/split/")).status, 503);
+      const r = await fetch(`http://127.0.0.1:${ap}/portal/api/start`, {
+        method: "POST",
+        headers: {
+          ...auth,
+          Origin: `http://127.0.0.1:${ap}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ id: "split", trust: true }),
+      });
+      assert.equal(r.status, 200);
+      await wait(() => m.jobs.get("split")?.state === "running");
+      assert.equal(await (await req(wp, "/split/")).text(), "frontend /");
+      assert.equal(
+        await (await req(wp, "/split/api/test?q=1")).text(),
+        "backend /api/test?q=1",
+      );
+      assert.throws(() => m.save("split", split.config), /Stop/);
+    },
+  );
+  await t.test(
+    "combined project dedicated hostname and clean stop",
+    async () => {
+      await m.start("combined", { trust: true });
+      await wait(() => m.jobs.get("combined")?.state === "running");
+      const host = m.get("combined").host;
+      assert.equal(
+        await (
+          await req(wp, "/hello", { headers: { Host: `${host}:${wp}` } })
+        ).text(),
+        "combined /hello",
+      );
+      await m.stop("combined");
+      assert.equal(
+        (await req(wp, "/hello", { headers: { Host: `${host}:${wp}` } }))
+          .status,
+        503,
+      );
+      await m.stop("split");
+      assert.equal((await req(wp, "/split/")).status, 503);
+    },
+  );
+  await t.test("reject external working folder or invalid config", () => {
+    const c = m.get("combined").config;
+    assert.throws(
+      () =>
+        m.save("combined", {
+          ...c,
+          services: [{ ...c.services[0], dir: "../../" }],
+        }),
+      /outside/,
+    );
+    assert.throws(
+      () =>
+        m.save("combined", {
+          ...c,
+          services: [{ ...c.services[0], script: "start & whoami" }],
+        }),
+      /Invalid/,
+    );
+  });
+});

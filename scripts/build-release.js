@@ -67,9 +67,9 @@ async function run() {
       config.publish = [{ provider: 'github', owner, repo: name }];
     } else config.publish = null;
     if (core) {
-      config.nsis.artifactName = 'JSampp-Core-${version}-${arch}.${ext}';
-      config.mac.artifactName = 'JSampp-Core-macOS-${version}-${arch}.${ext}';
-      config.linux.artifactName = 'JSampp-Core-Linux-${version}-${arch}.${ext}';
+      config.nsis.artifactName = 'JSAMPP-Core-${version}-${arch}.${ext}';
+      config.mac.artifactName = 'JSAMPP-Core-macOS-${version}-${arch}.${ext}';
+      config.linux.artifactName = 'JSAMPP-Core-Linux-${version}-${arch}.${ext}';
     }
     fs.writeFileSync(configFile, JSON.stringify(config, null, 2));
     const targets =

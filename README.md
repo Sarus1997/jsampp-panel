@@ -26,18 +26,18 @@ A local development stack. It is not meant for production or public hosting.
 
 ## Quick start
 1. Install Node.js 18+.
-2. Double-click `Start-JSampp.bat` (Windows), `Start-JSampp.command` (macOS) or run `./start-jsampp.sh` (Linux). Or run `npm install` then `npm start`.
+2. Double-click `Start-JSAMPP.bat` (Windows), `Start-JSAMPP.command` (macOS) or run `./start-JSAMPP.sh` (Linux). Or run `npm install` then `npm start`.
 3. Click **Install MariaDB** in the app (one-time download), or run `npm run setup` beforehand.
 4. Start the web server and MariaDB, then open DB Admin.
 
-Windows extras: `Start-JSampp-Hidden.vbs` starts without a console window, and `Create-Desktop-Shortcut.bat` adds a desktop icon.
+Windows extras: `Start-JSAMPP-Hidden.vbs` starts without a console window, and `Create-Desktop-Shortcut.bat` adds a desktop icon.
 
 ## Where your projects live
-**Data location:** when run from the program folder (`Start-JSampp.bat` or `npm start`), `htdocs/` and `mariadb/` live inside it, and existing data in `Documents/JSAdmin` is moved there automatically. Setup.exe installs keep using `Documents/JSAdmin`.
+**Data location:** when run from the program folder (`Start-JSAMPP.bat` or `npm start`), `htdocs/` and `mariadb/` live inside it, and existing data in `Documents/JSAdmin` is moved there automatically. Setup.exe installs keep using `Documents/JSAdmin`.
 
 Setup.exe installs: `Documents/JSAdmin/htdocs/` (with OneDrive it may be under `OneDrive/Documents`). The folder and sample files are created by the Windows installer and on app start. A folder that already has files is left untouched. Use **Change folder** in the app to use another location.
 
-Managed npm/static projects use the Project Portal, usually with their own `.localhost` hostname; legacy JSampp scripts keep the previous path routing. An optional `jsadmin.json` in it changes how it is served:
+Managed npm/static projects use the Project Portal, usually with their own `.localhost` hostname; legacy JSAMPP scripts keep the previous path routing. An optional `jsadmin.json` in it changes how it is served:
 
 | `jsadmin.json` | Behaviour |
 |---|---|
@@ -70,7 +70,7 @@ First login is `root` / `root`; you must then set a new password (8+ characters)
 - Automatic install supports Windows x64 and Linux x64. Elsewhere, install MariaDB yourself and set `"mariadbBasedir"` in `settings.json`.
 
 ## Memory (RAM)
-Close the app, then edit `"memoryProfile"` in `settings.json` (Windows: `%APPDATA%\JSampp Panel\`).
+Close the app, then edit `"memoryProfile"` in `settings.json` (Windows: `%APPDATA%\JSAMPP Panel\`).
 
 | Value | Buffer pool | Max connections |
 |---|---|---|

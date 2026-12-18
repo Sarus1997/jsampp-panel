@@ -152,7 +152,7 @@ function proxyRequest(req, res, targetUrl, prefix) {
   const preq = lib.request({
     hostname: t.hostname, port: t.port || (t.protocol === 'https:' ? 443 : 80), method: req.method,
     path: upstreamPath(req.url, prefix, t),
-    headers: { ...req.headers, cookie: (req.headers.cookie || '').split(';').filter(x=>!/^\s*jsadmin_sid=/.test(x)).join(';'), host: t.host, 'x-forwarded-host': req.headers.host || '', 'x-forwarded-proto': req.socket.encrypted ? 'https' : 'http' }, timeout: 120000,
+    headers: { ...req.headers, cookie: (req.headers.cookie || '').split(';').filter(x => !/^\s*jsadmin_sid=/.test(x)).join(';'), host: t.host, 'x-forwarded-host': req.headers.host || '', 'x-forwarded-proto': req.socket.encrypted ? 'https' : 'http' }, timeout: 120000,
   }, (pres) => { res.writeHead(pres.statusCode, pres.headers); pres.pipe(res); });
   preq.on('timeout', () => preq.destroy(new Error('Upstream timeout')));
   req.on('aborted', () => preq.destroy());
@@ -166,7 +166,7 @@ function proxyRequest(req, res, targetUrl, prefix) {
 function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl = null, projects = null, tlsOptions = null }) {
   root = fs.realpathSync(root);
   const blocked = rel => rel.split(/[\\/]/).some(seg => (seg.startsWith('.') && seg !== '.well-known') || /^(node_modules|package(?:-lock)?\.json|npm-shrinkwrap\.json|jsadmin\.json|jsampp-project\.json(?:\..*)?|.*\.(?:pem|key|sqlite|sql|log))$/i.test(seg));
-  const checked = file => { try { return safePath(root,path.relative(root,file)); } catch { return null; } };
+  const checked = file => { try { return safePath(root, path.relative(root, file)); } catch { return null; } };
 
   async function runScript(file, req, res, url) {
     const ext = path.extname(file).toLowerCase();
@@ -240,8 +240,8 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
     return { cfg: {}, dir: root, prefix: '' };
   }
 
-  const scheme=tlsOptions?'https':'http';
-  const handler=async (req, res) => {
+  const scheme = tlsOptions ? 'https' : 'http';
+  const handler = async (req, res) => {
     const t0 = Date.now();
     let pathname = req.url;
     res.on('finish', () => {
@@ -254,39 +254,39 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
       res.setHeader('X-Content-Type-Options', 'nosniff');
       if (!localHost(req.headers.host)) { res.statusCode = 403; return res.end('403 Forbidden: use http://localhost'); }
       if (url.pathname === '/jsadmin' || url.pathname.startsWith('/jsadmin/')) {
-        if (!adminUrl) { res.statusCode=404; return res.end('DB Studio unavailable'); }
-        res.writeHead(302,{Location:adminUrl}); return res.end();
+        if (!adminUrl) { res.statusCode = 404; return res.end('DB Studio unavailable'); }
+        res.writeHead(302, { Location: adminUrl }); return res.end();
       }
       if (url.pathname === '/__portal' || url.pathname.startsWith('/__portal/')) {
-        res.statusCode=403; return res.end('Open the authorized Project Portal from JSampp Panel.');
+        res.statusCode = 403; return res.end('Open the authorized Project Portal from JSAMPP Panel.');
       }
-      if(/%2f|%5c/i.test(url.pathname)){res.statusCode=400;return res.end('Invalid path');}
-      if(url.hostname==='127.0.0.1'||url.hostname==='[::1]'){res.writeHead(307,{Location:`${scheme}://localhost:${port}${url.pathname}${url.search}`});return res.end();}
+      if (/%2f|%5c/i.test(url.pathname)) { res.statusCode = 400; return res.end('Invalid path'); }
+      if (url.hostname === '127.0.0.1' || url.hostname === '[::1]') { res.writeHead(307, { Location: `${scheme}://localhost:${port}${url.pathname}${url.search}` }); return res.end(); }
       const rel = decodeURIComponent(url.pathname);
-      if (blocked(rel) || rel.includes('\\') || rel.includes('\0')) { res.statusCode=404; return res.end('Not found'); }
-      const managed=projects?.route(url.hostname,pathname,scheme,port);
-      if(managed){
-        if(managed.redirect){res.writeHead(302,{Location:managed.redirect+url.search});return res.end();}
-        if(managed.error){res.statusCode=503;return res.end('Project unavailable (503). Open JSampp Panel > Project Portal, start the project and wait until Ready. If startup failed, use the Logs button on its project card.');}
-        if(managed.proxy)return proxyRequest(req,res,managed.proxy,managed.strip??managed.prefix);
-        if(managed.staticRoot){
-          if(!['GET','HEAD'].includes(req.method)){res.statusCode=405;return res.end();}
-          const requested=decodeURIComponent(managed.sub);let file;
-          try{file=safePath(managed.staticRoot,'.'+requested);if(fs.statSync(file).isDirectory())file=safePath(managed.staticRoot,path.relative(managed.staticRoot,path.join(file,'index.html')));}catch{}
-          if((!file||!fs.statSync(file,{throwIfNoEntry:false})?.isFile())&&managed.spa&&!path.extname(requested)&&/text\/html/.test(req.headers.accept||'')){file=safePath(managed.staticRoot,'index.html');}
-          if(!file||!fs.statSync(file,{throwIfNoEntry:false})?.isFile()||blocked(path.relative(managed.staticRoot,file))){res.statusCode=404;return res.end('Not found');}
-          res.setHeader('Content-Type',MIME[path.extname(file).toLowerCase()]||'application/octet-stream');if(req.method==='HEAD')return res.end();return fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res);
+      if (blocked(rel) || rel.includes('\\') || rel.includes('\0')) { res.statusCode = 404; return res.end('Not found'); }
+      const managed = projects?.route(url.hostname, pathname, scheme, port);
+      if (managed) {
+        if (managed.redirect) { res.writeHead(302, { Location: managed.redirect + url.search }); return res.end(); }
+        if (managed.error) { res.statusCode = 503; return res.end('Project unavailable (503). Open JSAMPP Panel > Project Portal, start the project and wait until Ready. If startup failed, use the Logs button on its project card.'); }
+        if (managed.proxy) return proxyRequest(req, res, managed.proxy, managed.strip ?? managed.prefix);
+        if (managed.staticRoot) {
+          if (!['GET', 'HEAD'].includes(req.method)) { res.statusCode = 405; return res.end(); }
+          const requested = decodeURIComponent(managed.sub); let file;
+          try { file = safePath(managed.staticRoot, '.' + requested); if (fs.statSync(file).isDirectory()) file = safePath(managed.staticRoot, path.relative(managed.staticRoot, path.join(file, 'index.html'))); } catch { }
+          if ((!file || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) && managed.spa && !path.extname(requested) && /text\/html/.test(req.headers.accept || '')) { file = safePath(managed.staticRoot, 'index.html'); }
+          if (!file || !fs.statSync(file, { throwIfNoEntry: false })?.isFile() || blocked(path.relative(managed.staticRoot, file))) { res.statusCode = 404; return res.end('Not found'); }
+          res.setHeader('Content-Type', MIME[path.extname(file).toLowerCase()] || 'application/octet-stream'); if (req.method === 'HEAD') return res.end(); return fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
         }
       }
-      if(url.hostname.endsWith('.localhost')){res.statusCode=404;return res.end('Unknown project');}
+      if (url.hostname.endsWith('.localhost')) { res.statusCode = 404; return res.end('Unknown project'); }
       let target = path.join(root, rel);
-      if (!inside(root,target)) {res.statusCode=403;return res.end('Forbidden');}
+      if (!inside(root, target)) { res.statusCode = 403; return res.end('Forbidden'); }
       // A symlink may exist in any ancestor, including a missing final path.
-      let ancestor=target;while(!fs.existsSync(ancestor)&&ancestor!==root)ancestor=path.dirname(ancestor);
-      if(!checked(ancestor)){res.statusCode=403;return res.end('Forbidden');}
+      let ancestor = target; while (!fs.existsSync(ancestor) && ancestor !== root) ancestor = path.dirname(ancestor);
+      if (!checked(ancestor)) { res.statusCode = 403; return res.end('Forbidden'); }
       const { cfg, dir: cfgDir, prefix } = findConfig(target);
       if (path.basename(target) === 'jsadmin.json') { res.statusCode = 404; return res.end('404 Not Found'); }
-      if (cfg.proxy) { const t=new URL(cfg.proxy);if(!['http:','https:'].includes(t.protocol)||adminUrl&&Number(t.port|| (t.protocol==='https:'?443:80))===Number(new URL(adminUrl).port)){res.statusCode=403;return res.end('Forbidden upstream');}return proxyRequest(req,res,cfg.proxy,cfg.keepPrefix?'':prefix); }
+      if (cfg.proxy) { const t = new URL(cfg.proxy); if (!['http:', 'https:'].includes(t.protocol) || adminUrl && Number(t.port || (t.protocol === 'https:' ? 443 : 80)) === Number(new URL(adminUrl).port)) { res.statusCode = 403; return res.end('Forbidden upstream'); } return proxyRequest(req, res, cfg.proxy, cfg.keepPrefix ? '' : prefix); }
       // ไฟล์/โฟลเดอร์ที่ขึ้นต้นด้วยจุด (.env, .git, .htaccess …) มักเก็บความลับ — ไม่เสิร์ฟ (เปิดได้ด้วย "allowDotfiles": true ใน jsadmin.json)
       if (!cfg.allowDotfiles && rel.split('/').some((seg) => seg.startsWith('.') && seg !== '.well-known' && seg.length > 1 && seg !== '..')) {
         res.statusCode = 404; return res.end('404 Not Found');
@@ -304,8 +304,8 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
         const f = path.join(cfgDir, cfg.index || 'index.html');
         if (isFile(f)) found = f;
       }
-      if (found) found=checked(found);
-      if (found && blocked(path.relative(root,found))) found=null;
+      if (found) found = checked(found);
+      if (found && blocked(path.relative(root, found))) found = null;
       if (!found) { res.statusCode = 404; return res.end('404 Not Found'); }
 
       const ext = path.extname(found).toLowerCase();
@@ -326,35 +326,35 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
         res.statusCode = err.status || 500;
         res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       }
-      if (!res.writableEnded) res.end('Request failed. Check JSampp logs.');
+      if (!res.writableEnded) res.end('Request failed. Check JSAMPP logs.');
     }
   };
-  const server=tlsOptions?https.createServer({key:tlsOptions.key,cert:tlsOptions.cert,minVersion:'TLSv1.2'},handler):http.createServer(handler);
+  const server = tlsOptions ? https.createServer({ key: tlsOptions.key, cert: tlsOptions.cert, minVersion: 'TLSv1.2' }, handler) : http.createServer(handler);
 
   const wsSockets = new Set(); // ซ็อกเก็ต WebSocket ที่ http.closeAllConnections() ไม่ปิดให้
   // WebSocket (เช่น HMR ของ Vite) ผ่านโฟลเดอร์ที่ตั้ง proxy
   server.on('upgrade', (req, socket, head) => {
     try {
       if (!localHost(req.headers.host)) return socket.destroy();
-      const u=new URL(req.url,`http://${req.headers.host}`);
-      if(/%2f|%5c/i.test(u.pathname)||u.hostname==='127.0.0.1'||u.hostname==='[::1]')return socket.destroy();
+      const u = new URL(req.url, `http://${req.headers.host}`);
+      if (/%2f|%5c/i.test(u.pathname) || u.hostname === '127.0.0.1' || u.hostname === '[::1]') return socket.destroy();
       const rel = decodeURIComponent(u.pathname);
-      if(blocked(rel)||rel.includes('\\')||rel.startsWith('/jsadmin')||rel.startsWith('/__portal'))return socket.destroy();
-      const managed=projects?.route(u.hostname,u.pathname,scheme,port);
-      if(managed&&!managed.proxy)return socket.destroy();
-      if(!managed&&u.hostname.endsWith('.localhost'))return socket.destroy();
+      if (blocked(rel) || rel.includes('\\') || rel.startsWith('/jsadmin') || rel.startsWith('/__portal')) return socket.destroy();
+      const managed = projects?.route(u.hostname, u.pathname, scheme, port);
+      if (managed && !managed.proxy) return socket.destroy();
+      if (!managed && u.hostname.endsWith('.localhost')) return socket.destroy();
       const target = path.join(root, rel);
       if (target !== root && !target.startsWith(root + path.sep)) return socket.destroy();
-      let ancestor=target;while(!fs.existsSync(ancestor)&&ancestor!==root)ancestor=path.dirname(ancestor);if(!checked(ancestor))return socket.destroy();
-      const { cfg, prefix } = managed?{cfg:{proxy:managed.proxy},prefix:managed.strip??managed.prefix}:findConfig(target);
+      let ancestor = target; while (!fs.existsSync(ancestor) && ancestor !== root) ancestor = path.dirname(ancestor); if (!checked(ancestor)) return socket.destroy();
+      const { cfg, prefix } = managed ? { cfg: { proxy: managed.proxy }, prefix: managed.strip ?? managed.prefix } : findConfig(target);
       if (!cfg.proxy) return socket.destroy();
       const t = new URL(cfg.proxy);
-      if(!['http:','https:'].includes(t.protocol)||adminUrl&&Number(t.port||(t.protocol==='https:'?443:80))===Number(new URL(adminUrl).port))return socket.destroy();
+      if (!['http:', 'https:'].includes(t.protocol) || adminUrl && Number(t.port || (t.protocol === 'https:' ? 443 : 80)) === Number(new URL(adminUrl).port)) return socket.destroy();
       const port = Number(t.port) || (t.protocol === 'https:' ? 443 : 80);
       const up = t.protocol === 'https:' ? tls.connect({ host: t.hostname, port, servername: t.hostname }) : net.connect(port, t.hostname);
       let headText = `${req.method} ${upstreamPath(req.url, cfg.keepPrefix ? '' : prefix, t)} HTTP/1.1\r\n`;
       for (let i = 0; i < req.rawHeaders.length; i += 2) {
-        if(req.rawHeaders[i].toLowerCase()==='cookie')continue;
+        if (req.rawHeaders[i].toLowerCase() === 'cookie') continue;
         headText += `${req.rawHeaders[i]}: ${req.rawHeaders[i].toLowerCase() === 'host' ? t.host : req.rawHeaders[i + 1]}\r\n`;
       }
       up.write(headText + '\r\n');
@@ -368,7 +368,7 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
   });
 
   return {
-    setSecureContext: options=>server.setSecureContext({key:options.key,cert:options.cert}),
+    setSecureContext: options => server.setSecureContext({ key: options.key, cert: options.cert }),
     start: () => new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(port, '127.0.0.1', () => { server.removeListener('error', reject); resolve(); });

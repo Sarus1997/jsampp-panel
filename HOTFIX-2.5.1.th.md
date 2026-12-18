@@ -1,10 +1,10 @@
-# JSampp Workspace 2.5.1 — Start/Stop hotfix
+# JSAMPP Workspace 2.5.1 — Start/Stop hotfix
 
 ปัญหา: ใน 2.5.0 เมื่อกดเริ่มหรือหยุดเว็บเซิร์ฟเวอร์ JS ตัว renderer ปิดปุ่มด้วย `disabled=true` แล้วไม่คืนสถานะเมื่อการทำงานเสร็จ จึงเห็นข้อความ "เริ่ม" แต่กดไม่ได้ ทั้งที่เซิร์ฟเวอร์หยุดแล้ว
 
 แก้ไข: คำนวณ disabled ใหม่ทุกครั้งที่ render, แสดงช่วงกำลังเริ่ม/หยุดจาก main process, ป้องกันคำสั่งซ้ำระหว่าง Start All/Stop All, เก็บค่าพอร์ตที่ผู้ใช้กรอกก่อนอัปเดต UI และปลดล็อกหลังทำงานล้มเหลว
 
-## อัปเกรดจาก source (Start-JSampp.bat / npm start)
+## อัปเกรดจาก source (Start-JSAMPP.bat / npm start)
 1. หยุดบริการและปิดโปรแกรมให้หมด สำรองโปรเจกต์และฐานข้อมูลก่อน
 2. แตก ZIP ใหม่ ห้ามนำทั้งโฟลเดอร์ไปเขียนทับข้อมูลเดิม
 3. คัดลอกไฟล์ `main.js`, `renderer/renderer.js`, `renderer/i18n.js`, `package.json`, `package-lock.json`, `portal/index.html` จากรุ่นใหม่ไปแทนไฟล์เดิมตามตำแหน่ง และคงโฟลเดอร์ข้อมูลเดิมไว้

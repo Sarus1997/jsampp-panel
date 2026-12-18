@@ -1,12 +1,12 @@
 > คู่มือนี้อ้างถึงรุ่น 2.5.x สำหรับรุ่นปัจจุบันดู [คู่มือ 2.6.0](START-HERE.th.md)
 
-# JSampp Workspace 2.5.3 — Distribution & Release
+# JSAMPP Workspace 2.5.3 — Distribution & Release
 
 รุ่นนี้ต่อยอด Source 2.4.0 เน้น Packaging ที่รวมบริการเป็นแอปเดียว การแยกข้อมูลผู้ใช้ และ Release pipeline ที่ตรวจสอบก่อนเผยแพร่ ไม่ใช่ไฟล์ EXE/DMG ที่ build สำเร็จแล้ว
 
 ## 1. เริ่มต้นจาก GitHub (แนะนำ)
 
-1. สร้าง repository แบบ Public แล้วแตก ZIP นำ **ไฟล์ภายใน `jsampp-panel/`** ขึ้น root ของ repository รวม `.github/` และ `.gitignore` ด้วย (ไม่ใช่ ZIP อย่างเดียว)
+1. สร้าง repository แบบ Public แล้วแตก ZIP นำ **ไฟล์ภายใน `JSAMPP-panel/`** ขึ้น root ของ repository รวม `.github/` และ `.gitignore` ด้วย (ไม่ใช่ ZIP อย่างเดียว)
 2. เปิด Settings → Actions → General ให้ใช้งาน Actions ได้ บัญชี/องค์กรต้องอนุญาตให้ workflow ขอ `contents: write` ใน release job
 3. ตั้ง Repository variables ใน Settings → Secrets and variables → Actions ตามต้องการ:
    - `JSAMPP_NODE_VERSION` เวอร์ชันเต็มของ Node.js ที่รองรับ (ค่าเริ่มต้น 22.22.3; ไม่ได้อ้างว่าเป็น patch ล่าสุด)
@@ -16,7 +16,7 @@
 ```bash
 git init
 git add .
-git commit -m "Release JSampp Workspace 2.5.3"
+git commit -m "Release JSAMPP Workspace 2.5.3"
 git branch -M main
 git remote add origin https://github.com/YOUR-OWNER/YOUR-REPOSITORY.git
 git push -u origin main
@@ -24,8 +24,8 @@ git tag v2.5.3
 git push origin v2.5.3
 ```
 
-5. เปิด Actions → Package and release JSampp ตรวจผลทุก job ทั้ง Windows x64, macOS Intel/Apple Silicon และ Ubuntu Node.js/MariaDB integration เมื่อผ่านทั้งหมดจะสร้าง **Draft Release** พร้อม SHA256SUMS.txt อัตโนมัติ ตรวจไฟล์ ลายเซ็น สิทธิ์แจกจ่ายและผลทดสอบก่อนกด Publish release ด้วยตนเอง
-6. เมื่อเผยแพร่แล้ว ผู้ใช้ดาวน์โหลด `JSampp-Online-2.5.3-x64.exe` ได้จาก Releases ซึ่งจะดึง `JSampp-Offline-2.5.3-x64.exe` จาก tag เดียวกัน ตรวจ SHA-256 ที่ฝังไว้ตอน build แล้วเปิดตัวติดตั้งเต็ม ไม่ใช้ Git, npm หรือ Source Code บนเครื่องผู้ใช้
+5. เปิด Actions → Package and release JSAMPP ตรวจผลทุก job ทั้ง Windows x64, macOS Intel/Apple Silicon และ Ubuntu Node.js/MariaDB integration เมื่อผ่านทั้งหมดจะสร้าง **Draft Release** พร้อม SHA256SUMS.txt อัตโนมัติ ตรวจไฟล์ ลายเซ็น สิทธิ์แจกจ่ายและผลทดสอบก่อนกด Publish release ด้วยตนเอง
+6. เมื่อเผยแพร่แล้ว ผู้ใช้ดาวน์โหลด `JSAMPP-Online-2.5.3-x64.exe` ได้จาก Releases ซึ่งจะดึง `JSAMPP-Offline-2.5.3-x64.exe` จาก tag เดียวกัน ตรวจ SHA-256 ที่ฝังไว้ตอน build แล้วเปิดตัวติดตั้งเต็ม ไม่ใช้ Git, npm หรือ Source Code บนเครื่องผู้ใช้
 
 ห้ามแทนที่ asset เดิมด้วยไฟล์ที่ต่างกัน: online installer ผูกกับ hash ของไฟล์เต็ม หากแก้ไข build ให้เพิ่ม version และ tag ใหม่ ถ้า repository เป็น Private ตัวติดตั้ง online นี้จะดาวน์โหลดไม่ได้ เพราะไม่ได้ฝัง token ไว้ในแอป
 
@@ -64,7 +64,7 @@ Linux: `npm run dist:linux` (AppImage, ต้องติดตั้งเค�
 ## 3. สิ่งที่อยู่ในแพ็กเกจ
 
 - Windows x64 Full: Electron, Control Panel, Portal, DB Studio, Web Gateway, Backup Scheduler, Plugin Templates, Local HTTPS, Node.js/npm, MariaDB binary ที่ตรวจ SHA-256 จาก upstream
-- macOS Intel/Apple Silicon: แอปพร้อม Node.js/npm แต่ **ไม่รวม MariaDB binary** เพราะ installer ของเดิมรองรับการดาวน์โหลดอัตโนมัติบน Windows/Linux x64 เท่านั้น ให้ติดตั้ง MariaDB ที่เข้ากันได้ผ่าน Homebrew หรือวิธีที่ผู้ใช้เลือก แล้วให้ JSampp ตรวจหา หรือ Settings → Choose MariaDB folder (เฉพาะเมื่อยังไม่มีฐานข้อมูล เพื่อหลีกเลี่ยงการเปลี่ยน binary โดยไม่ตรวจ migration)
+- macOS Intel/Apple Silicon: แอปพร้อม Node.js/npm แต่ **ไม่รวม MariaDB binary** เพราะ installer ของเดิมรองรับการดาวน์โหลดอัตโนมัติบน Windows/Linux x64 เท่านั้น ให้ติดตั้ง MariaDB ที่เข้ากันได้ผ่าน Homebrew หรือวิธีที่ผู้ใช้เลือก แล้วให้ JSAMPP ตรวจหา หรือ Settings → Choose MariaDB folder (เฉพาะเมื่อยังไม่มีฐานข้อมูล เพื่อหลีกเลี่ยงการเปลี่ยน binary โดยไม่ตรวจ migration)
 - Linux x64: build script พยายามรวม MariaDB/Node จาก archive สำหรับ Linux; ไม่ได้ยืนยันว่าทำงานครบทุก distro
 - Node.js project แบบ `auto` จะเลือก managed/bundled runtime ที่มีอยู่ล่าสุดตามตัวเลขเวอร์ชัน แล้ว fallback ไปที่ system; `system` ระบุให้ใช้ PATH ของระบบโดยตรง; exact version เลือกเฉพาะรุ่นนั้น
 - Offline หมายถึงตัวติดตั้งและบริการที่รวมไว้ไม่ต้องดาวน์โหลดซ้ำ ไม่ได้หมายความว่าโปรเจกต์ npm ทุกตัวพร้อม dependencies แล้ว การติดตั้ง dependencies ของโปรเจกต์ใหม่ยังอาจต้องอินเทอร์เน็ตหรือ npm cache
@@ -88,6 +88,6 @@ Workflow เตรียมตัวแปร secret ให้ Windows: `WINDOWS
 
 ## 6. ตรวจสอบบนเครื่องจริง
 
-`npm run test:packaged -- "path/to/JSampp executable"` เปิดโปรแกรมจริงด้วย temporary data (ไม่แตะ workspace ของผู้ใช้) ตรวจ renderer isolation, Portal และ bundled Node/npm; Full profile จะเริ่ม MariaDB บน port ทดสอบและทำ SELECT 1 ด้วย โปรแกรมทดสอบ source และ Windows offline/DMG ถูกผูกใน workflow แล้ว ต้องตรวจ online installer หลัง Release เป็น Public โดยรันบน Windows VM สะอาด ตรวจทั้ง successful install, download failure, checksum mismatch และ uninstall/reinstall โดยมี fixture data อย่าใช้ข้อมูลจริงทดสอบ
+`npm run test:packaged -- "path/to/JSAMPP executable"` เปิดโปรแกรมจริงด้วย temporary data (ไม่แตะ workspace ของผู้ใช้) ตรวจ renderer isolation, Portal และ bundled Node/npm; Full profile จะเริ่ม MariaDB บน port ทดสอบและทำ SELECT 1 ด้วย โปรแกรมทดสอบ source และ Windows offline/DMG ถูกผูกใน workflow แล้ว ต้องตรวจ online installer หลัง Release เป็น Public โดยรันบน Windows VM สะอาด ตรวจทั้ง successful install, download failure, checksum mismatch และ uninstall/reinstall โดยมี fixture data อย่าใช้ข้อมูลจริงทดสอบ
 
 สิ่งที่ยังไม่ได้ยืนยันใน environment ที่สร้าง ZIP: npm ci/full build, การลงลายเซ็น, EXE/DMG จริง, online download จาก GitHub จริง, Node.js/MariaDB E2E จริง และการทดสอบ UI แบบ manual ทุกหน้าจอ มี workflow สำหรับทดสอบหลายส่วน แต่ workflow ยังไม่ได้รันใน repository ของคุณ

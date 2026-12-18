@@ -102,8 +102,8 @@ async function run() {
       });
     const frontend = await request("/");
     assert.equal(frontend.status, 200, frontend.body.slice(0, 500));
-    assert.match(frontend.body, /JSampp/);
-    const title = "JSampp integration " + Date.now();
+    assert.match(frontend.body, /JSAMPP/);
+    const title = "JSAMPP integration " + Date.now();
     const post = await request("/api/todos", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -140,7 +140,7 @@ async function run() {
       const file = await b.run();
       assert.match(
         gunzipSync(fs.readFileSync(path.join(tmp, "backup", file))).toString(),
-        /JSampp integration/,
+        /JSAMPP integration/,
       );
     }
     await p.stop(id);

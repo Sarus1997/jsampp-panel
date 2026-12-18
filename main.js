@@ -1,117 +1,332 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, nativeImage, nativeTheme, session } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  shell,
+  clipboard,
+  nativeImage,
+  nativeTheme,
+  session,
+} = require("electron");
 
 // รับคำสั่ง IPC เฉพาะจากหน้าของโปรแกรมเองเท่านั้น (กันหน้าอื่น/ iframe แอบเรียกคำสั่งที่แตะไฟล์และเซิร์ฟเวอร์)
 const _handle = ipcMain.handle.bind(ipcMain);
-ipcMain.handle = (channel, fn) => _handle(channel, (e, ...args) => {
-  const url = e.senderFrame?.url || '';
-  if (url !== require('url').pathToFileURL(path.join(__dirname,'renderer','index.html')).href || e.senderFrame !== e.sender.mainFrame) throw new Error('คำขอถูกปฏิเสธ');
-  return fn(e, ...args);
-});
-const path = require('path');
-const fs = require('fs');
-const smokeMode=process.argv.includes('--smoke-test') && (!app.isPackaged || process.env.JSAMPP_PACKAGED_SMOKE === '1');
-const smokeRoot=smokeMode?fs.mkdtempSync(path.join(require('os').tmpdir(),'jsampp-electron-')):null;
-if(smokeRoot){const u=path.join(smokeRoot,'user');fs.mkdirSync(u);app.setPath('userData',u);}
-const { createJsServer } = require('./server-core');
-const { Projects } = require('./lib/projects');
-const { ProjectStorage } = require('./lib/project-storage');
+ipcMain.handle = (channel, fn) =>
+  _handle(channel, (e, ...args) => {
+    const url = e.senderFrame?.url || "";
+    if (
+      url !==
+      require("url").pathToFileURL(
+        path.join(__dirname, "renderer", "index.html"),
+      ).href ||
+      e.senderFrame !== e.sender.mainFrame
+    )
+      throw new Error("คำขอถูกปฏิเสธ");
+    return fn(e, ...args);
+  });
+const path = require("path");
+const fs = require("fs");
+const smokeMode =
+  process.argv.includes("--smoke-test") &&
+  (!app.isPackaged || process.env.JSAMPP_PACKAGED_SMOKE === "1");
+const smokeRoot = smokeMode
+  ? fs.mkdtempSync(path.join(require("os").tmpdir(), "jsampp-electron-"))
+  : null;
+if (smokeRoot) {
+  const u = path.join(smokeRoot, "user");
+  fs.mkdirSync(u);
+  app.setPath("userData", u);
+}
+const { createJsServer } = require("./server-core");
+const { Projects } = require("./lib/projects");
+const { ProjectStorage } = require("./lib/project-storage");
 const storage = new ProjectStorage();
 let cleaningStorage = false;
-const { createControlServer } = require('./lib/control-server');
-const { Installer, supported, seriesOf, cmp, VERSION_RE } = require('./lib/installer');
-const { findMariadb, writeManifest } = require('./lib/runtime');
-const { isDefaultPassword, handleAdmin, clearSessions } = require('./lib/admin-api');
-const { MariaDb } = require('./lib/mariadb');
-const { NodeRuntimes } = require('./lib/node-runtimes');
-const { BackupScheduler } = require('./lib/backup-scheduler');
-const { LocalHttps } = require('./lib/local-https');
-const { Plugins } = require('./lib/plugins');
-const { provisionProjectDb } = require('./lib/project-db');
-const { prepareLayout, assertWebRoot, atomicJson } = require('./lib/install-layout');
-const { releaseStatus } = require('./lib/release-status');
+const { createControlServer } = require("./lib/control-server");
+const {
+  Installer,
+  supported,
+  seriesOf,
+  cmp,
+  VERSION_RE,
+} = require("./lib/installer");
+const { findMariadb, writeManifest } = require("./lib/runtime");
+const {
+  isDefaultPassword,
+  handleAdmin,
+  clearSessions,
+} = require("./lib/admin-api");
+const { MariaDb } = require("./lib/mariadb");
+const { NodeRuntimes } = require("./lib/node-runtimes");
+const { BackupScheduler } = require("./lib/backup-scheduler");
+const { LocalHttps } = require("./lib/local-https");
+const { Plugins } = require("./lib/plugins");
+const { provisionProjectDb } = require("./lib/project-db");
+const {
+  prepareLayout,
+  assertWebRoot,
+  atomicJson,
+} = require("./lib/install-layout");
+const { releaseStatus } = require("./lib/release-status");
 
 let win = null;
-let server = null, control = null, projects = null, webTransition = null;
+let server = null,
+  control = null,
+  projects = null,
+  webTransition = null;
 let installing = false;
 let quitting = false;
-let maria = null, runtimes = null, backup = null, localHttps = null;
+let maria = null,
+  runtimes = null,
+  backup = null,
+  localHttps = null;
 let webSince = null;
-let updateInfo = null;   // { version, series } เมื่อมีเวอร์ชันใหม่ในซีรีส์เดียวกับที่ใช้อยู่
+let updateInfo = null; // { version, series } เมื่อมีเวอร์ชันใหม่ในซีรีส์เดียวกับที่ใช้อยู่
 
-const settings = { port: 8080, adminPort: 8081, root: null, dataRoot: null, mariadbPort: 3306, mariadbPassword: null, mariadbBasedir: null, ui: null, autoCheckUpdates: true, lastUpdateCheck: 0, memoryProfile: 'auto' };
-const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+const settings = {
+  port: 8080,
+  adminPort: 8081,
+  root: null,
+  dataRoot: null,
+  mariadbPort: 3306,
+  mariadbPassword: null,
+  mariadbBasedir: null,
+  ui: null,
+  autoCheckUpdates: true,
+  lastUpdateCheck: 0,
+  memoryProfile: "auto",
+};
+const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
 // settings.json เก็บรหัสผ่าน root ของ MariaDB: ให้อ่านได้เฉพาะเจ้าของไฟล์ (macOS/Linux; บน Windows ใช้สิทธิ์ของโฟลเดอร์ผู้ใช้)
 const saveSettings = () => {
-  fs.mkdirSync(path.dirname(settingsFile()),{recursive:true});
+  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
   atomicJson(settingsFile(), settings);
-  try { fs.chmodSync(settingsFile(), 0o600); } catch { }
+  try {
+    fs.chmodSync(settingsFile(), 0o600);
+  } catch { }
 };
-const userRuntime = () => path.join(app.getPath('userData'), 'runtime');
+const userRuntime = () => path.join(app.getPath("userData"), "runtime");
 // หา MariaDB ที่ใช้งานอยู่: ที่ติดตั้ง/อัปเดตจากในโปรแกรม (สำคัญสุด) -> ที่แพ็กมากับโปรแกรม -> ที่ npm run setup
-const runtimeDirs = () => [userRuntime(), path.join(process.resourcesPath || '', 'runtime'), path.join(__dirname, 'runtime')];
+const runtimeDirs = () => [
+  userRuntime(),
+  path.join(process.resourcesPath || "", "runtime"),
+  path.join(__dirname, "runtime"),
+];
 const resolveBase = () => findMariadb(runtimeDirs());
 
 // Keep legacy Documents/JSAdmin and all explicit paths; never move user data implicitly.
-const defaultDataRoot = () => smokeRoot ? path.join(smokeRoot,'data') : app.isPackaged ? path.join(app.getPath('documents'),'JSAdmin') : __dirname;
-const installedRoot = () => app.isPackaged ? (process.platform==='darwin' ? path.resolve(process.resourcesPath,'..','..') : path.dirname(app.getPath('exe'))) : null;
+const defaultDataRoot = () =>
+  smokeRoot
+    ? path.join(smokeRoot, "data")
+    : app.isPackaged
+      ? path.join(app.getPath("documents"), "JSAdmin")
+      : __dirname;
+const installedRoot = () =>
+  app.isPackaged
+    ? process.platform === "darwin"
+      ? path.resolve(process.resourcesPath, "..", "..")
+      : path.dirname(app.getPath("exe"))
+    : null;
 function loadSettings() {
-  try { Object.assign(settings, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); } catch(e) { if(e.code!=='ENOENT')throw e; }
-  prepareLayout(settings,{defaultRoot:defaultDataRoot(),installRoot:installedRoot(),samples:path.join(__dirname,'sample-htdocs'),privateRoots:[app.getPath('userData')]});
+  try {
+    Object.assign(
+      settings,
+      JSON.parse(fs.readFileSync(settingsFile(), "utf8")),
+    );
+  } catch (e) {
+    if (e.code !== "ENOENT") throw e;
+  }
+  prepareLayout(settings, {
+    defaultRoot: defaultDataRoot(),
+    installRoot: installedRoot(),
+    samples: path.join(__dirname, "sample-htdocs"),
+    privateRoots: [app.getPath("userData")],
+  });
   saveSettings();
 }
 
-function send(channel, payload) { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); }
-function log(level, msg) { send('log', { time: new Date().toLocaleTimeString('th-TH', { hour12: false }), level, msg }); }
+function send(channel, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+function log(level, msg) {
+  send("log", {
+    time: new Date().toLocaleTimeString("th-TH", { hour12: false }),
+    level,
+    msg,
+  });
+}
 
 function state() {
   const sup = supported();
   return {
-    web: { running: !!server, transition: webTransition, port: settings.port, root: settings.root, since: webSince, adminPort: settings.adminPort },
-    mariadb: { installed: maria.installed(), running: maria.running, starting: maria.starting, port: maria.port, supported: sup.mariadb, version: maria.version(), since: maria.since },
+    web: {
+      running: !!server,
+      transition: webTransition,
+      port: settings.port,
+      root: settings.root,
+      since: webSince,
+      adminPort: settings.adminPort,
+    },
+    mariadb: {
+      installed: maria.installed(),
+      running: maria.running,
+      starting: maria.starting,
+      port: maria.port,
+      supported: sup.mariadb,
+      version: maria.version(),
+      since: maria.since,
+    },
     installing,
     update: updateInfo,
     nodeUpdate: runtimes?.currentUpdate() || null,
   };
 }
-const pushStatus = () => send('status', state());
-const fail = (e) => { log('error', e.message); return { ok: false, error: e.message }; };
+const pushStatus = () => send("status", state());
+const fail = (e) => {
+  log("error", e.message);
+  return { ok: false, error: e.message };
+};
 
 /* ---------- เว็บเซิร์ฟเวอร์ JS ---------- */
 async function startServer(port) {
-  if (cleaningStorage) return { ok: false, error: 'Project cleanup in progress' };
-  if (webTransition) return {ok:false,error:'Server is busy'};
-  if (server) return { ok:true };
-  port=Number(port);const adminPort=Number(settings.adminPort);
-  if(!Number.isInteger(port)||port<1||port>65535||!Number.isInteger(adminPort)||adminPort<1024||adminPort>65535||port===adminPort)return fail(new Error('Invalid or conflicting web/admin ports'));
-  webTransition='starting';let p,c,s;clearSessions();
+  if (cleaningStorage)
+    return { ok: false, error: "Project cleanup in progress" };
+  if (webTransition) return { ok: false, error: "Server is busy" };
+  if (server) return { ok: true };
+  port = Number(port);
+  const adminPort = Number(settings.adminPort);
+  if (
+    !Number.isInteger(port) ||
+    port < 1 ||
+    port > 65535 ||
+    !Number.isInteger(adminPort) ||
+    adminPort < 1024 ||
+    adminPort > 65535 ||
+    port === adminPort
+  )
+    return fail(new Error("Invalid or conflicting web/admin ports"));
+  webTransition = "starting";
+  let p, c, s;
+  clearSessions();
   try {
     pushStatus();
-    p=new Projects({root:settings.root,port,log,runtimes});
-    const plugins=new Plugins(path.join(app.getPath('userData'),'plugins'),settings.root);
-    let h; h=new LocalHttps({root:path.join(app.getPath('userData'),'local-ca'),projects:p,settings,save:saveSettings,createServer:(httpsPort,tlsOptions)=>createJsServer({root:settings.root,port:httpsPort,log,mariadb:maria.userApi(),adminUrl:c.adminUrl,projects:p,tlsOptions})});
-    c=createControlServer({port:adminPort,projects:p,maria,adminDir:path.join(__dirname,'admin'),ui:()=>settings.ui,log,handleAdmin,extensions:{runtimes,backup,https:h,plugins,provision:(id,role)=>provisionProjectDb(p,maria,id,role)}});
-    s=createJsServer({root:settings.root,port,log,mariadb:maria.userApi(),adminUrl:c.adminUrl,projects:p});
-    await c.start();await s.start();
-    projects=p;control=c;server=s;localHttps=h;if(settings.httpsEnabled)try{await h.enable();}catch(e){log('warn','HTTPS: '+e.message);}webSince=Date.now();settings.port=port;saveSettings();
-    log('info',`Web: http://localhost:${port} · DB Studio: ${c.adminUrl}`);return {ok:true};
-  }catch(e){await Promise.allSettled([s?.stop(),c?.stop(),p?.stopAll(),localHttps?.close()]);return fail(e);}finally{webTransition=null;pushStatus();}
+    p = new Projects({ root: settings.root, port, log, runtimes });
+    const plugins = new Plugins(
+      path.join(app.getPath("userData"), "plugins"),
+      settings.root,
+    );
+    let h;
+    h = new LocalHttps({
+      root: path.join(app.getPath("userData"), "local-ca"),
+      projects: p,
+      settings,
+      save: saveSettings,
+      createServer: (httpsPort, tlsOptions) =>
+        createJsServer({
+          root: settings.root,
+          port: httpsPort,
+          log,
+          mariadb: maria.userApi(),
+          adminUrl: c.adminUrl,
+          projects: p,
+          tlsOptions,
+        }),
+    });
+    c = createControlServer({
+      port: adminPort,
+      projects: p,
+      maria,
+      adminDir: path.join(__dirname, "admin"),
+      ui: () => settings.ui,
+      log,
+      handleAdmin,
+      extensions: {
+        runtimes,
+        backup,
+        https: h,
+        plugins,
+        provision: (id, role) => provisionProjectDb(p, maria, id, role),
+      },
+    });
+    s = createJsServer({
+      root: settings.root,
+      port,
+      log,
+      mariadb: maria.userApi(),
+      adminUrl: c.adminUrl,
+      projects: p,
+    });
+    await c.start();
+    await s.start();
+    projects = p;
+    control = c;
+    server = s;
+    localHttps = h;
+    if (settings.httpsEnabled)
+      try {
+        await h.enable();
+      } catch (e) {
+        log("warn", "HTTPS: " + e.message);
+      }
+    webSince = Date.now();
+    settings.port = port;
+    saveSettings();
+    log("info", `Web: http://localhost:${port} · DB Studio: ${c.adminUrl}`);
+    return { ok: true };
+  } catch (e) {
+    await Promise.allSettled([
+      s?.stop(),
+      c?.stop(),
+      p?.stopAll(),
+      localHttps?.close(),
+    ]);
+    return fail(e);
+  } finally {
+    webTransition = null;
+    pushStatus();
+  }
 }
-async function stopServer(){
-  if(webTransition==='stopping')return {ok:false,error:'Server is stopping'};
-  if(webTransition==='starting')return {ok:false,error:'Server is starting'};
-  if(!server)return {ok:true};webTransition='stopping';
-  try{pushStatus();await Promise.allSettled([server.stop(),control?.stop(),projects?.stopAll(),localHttps?.close()]);server=null;control=null;projects=null;localHttps=null;webSince=null;clearSessions();log('info','หยุดเว็บและ Node services แล้ว');return {ok:true};}finally{webTransition=null;pushStatus();}
+async function stopServer() {
+  if (webTransition === "stopping")
+    return { ok: false, error: "Server is stopping" };
+  if (webTransition === "starting")
+    return { ok: false, error: "Server is starting" };
+  if (!server) return { ok: true };
+  webTransition = "stopping";
+  try {
+    pushStatus();
+    await Promise.allSettled([
+      server.stop(),
+      control?.stop(),
+      projects?.stopAll(),
+      localHttps?.close(),
+    ]);
+    server = null;
+    control = null;
+    projects = null;
+    localHttps = null;
+    webSince = null;
+    clearSessions();
+    log("info", "หยุดเว็บและ Node services แล้ว");
+    return { ok: true };
+  } finally {
+    webTransition = null;
+    pushStatus();
+  }
 }
 
 /* ---------- IPC ---------- */
-ipcMain.handle('state:get', () => state());
+ipcMain.handle("state:get", () => state());
 function storageProjects() {
-  if (webTransition || cleaningStorage) throw Error('Workspace busy');
-  assertWebRoot(settings.root, settings.dataRoot, installedRoot(), [app.getPath('userData')]);
+  if (webTransition || cleaningStorage) throw Error("Workspace busy");
+  assertWebRoot(settings.root, settings.dataRoot, installedRoot(), [
+    app.getPath("userData"),
+  ]);
   return projects || new Projects({ root: settings.root, port: settings.port });
 }
-ipcMain.handle('storage:scan', () => storage.scan(storageProjects()));
-ipcMain.handle('storage:clean', async (_event, keys) => {
+ipcMain.handle("storage:scan", () => storage.scan(storageProjects()));
+ipcMain.handle("storage:clean", async (_event, keys) => {
   const current = storageProjects();
   cleaningStorage = true;
   try {
@@ -120,48 +335,130 @@ ipcMain.handle('storage:clean', async (_event, keys) => {
     cleaningStorage = false;
   }
 });
-ipcMain.handle('release:check', async () => { try { return await releaseStatus(app.getVersion(), require('./release-info.json')); } catch(e) { return {error:e.message}; } });
-ipcMain.handle('release:open', async () => { const info=require('./release-info.json'); if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(info.repository||''))return {ok:false}; await shell.openExternal('https://github.com/'+info.repository+'/releases'); return {ok:true}; });
-ipcMain.handle('data:open', () => shell.openPath(settings.dataRoot));
-ipcMain.handle('server:start', (_e, port) => startServer(port));
-ipcMain.handle('server:stop', () => stopServer());
-ipcMain.handle('portal:open', async()=>{if(!control){const r=await startServer(settings.port);if(!r.ok)return r;} await shell.openExternal(control.url);return {ok:true};});
-ipcMain.handle('admin:port', (_e,value)=>{const n=Number(value);if(server||webTransition||!Number.isInteger(n)||n<1024||n>65535||n===settings.port)return {ok:false,error:'Stop web server and select a different port (1024–65535)'};settings.adminPort=n;saveSettings();pushStatus();return {ok:true};});
-ipcMain.handle('root:choose', async () => {
-  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], defaultPath: settings.root });
+ipcMain.handle("release:check", async () => {
+  try {
+    return await releaseStatus(
+      app.getVersion(),
+      require("./release-info.json"),
+    );
+  } catch (e) {
+    return { error: e.message };
+  }
+});
+ipcMain.handle("release:open", async () => {
+  const info = require("./release-info.json");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(info.repository || ""))
+    return { ok: false };
+  await shell.openExternal(
+    "https://github.com/" + info.repository + "/releases",
+  );
+  return { ok: true };
+});
+ipcMain.handle("data:open", () => shell.openPath(settings.dataRoot));
+ipcMain.handle("server:start", (_e, port) => startServer(port));
+ipcMain.handle("server:stop", () => stopServer());
+ipcMain.handle("portal:open", async () => {
+  if (!control) {
+    const r = await startServer(settings.port);
+    if (!r.ok) return r;
+  }
+  await shell.openExternal(control.url);
+  return { ok: true };
+});
+ipcMain.handle("admin:port", (_e, value) => {
+  const n = Number(value);
+  if (
+    server ||
+    webTransition ||
+    !Number.isInteger(n) ||
+    n < 1024 ||
+    n > 65535 ||
+    n === settings.port
+  )
+    return {
+      ok: false,
+      error: "Stop web server and select a different port (1024–65535)",
+    };
+  settings.adminPort = n;
+  saveSettings();
+  pushStatus();
+  return { ok: true };
+});
+ipcMain.handle("root:choose", async () => {
+  const r = await dialog.showOpenDialog(win, {
+    properties: ["openDirectory", "createDirectory"],
+    defaultPath: settings.root,
+  });
   if (r.canceled || !r.filePaths[0]) return state();
-  if(webTransition || cleaningStorage)return state();
-  try { assertWebRoot(r.filePaths[0],settings.dataRoot,installedRoot(),[app.getPath('userData')]); } catch(e) { log('error',e.message); return state(); }
+  if (webTransition || cleaningStorage) return state();
+  try {
+    assertWebRoot(r.filePaths[0], settings.dataRoot, installedRoot(), [
+      app.getPath("userData"),
+    ]);
+  } catch (e) {
+    log("error", e.message);
+    return state();
+  }
   const was = !!server;
   if (was) await stopServer();
-  settings.root = r.filePaths[0]; saveSettings();
-  log('info', `เปลี่ยนโฟลเดอร์เว็บเป็น ${settings.root}`);
+  settings.root = r.filePaths[0];
+  saveSettings();
+  log("info", `เปลี่ยนโฟลเดอร์เว็บเป็น ${settings.root}`);
   if (was) await startServer(settings.port);
   pushStatus();
   return state();
 });
-ipcMain.handle('open:browser', () => shell.openExternal(`http://localhost:${settings.port}`));
-ipcMain.handle('open:folder', () => shell.openPath(settings.root));
+ipcMain.handle("open:browser", () =>
+  shell.openExternal(`http://localhost:${settings.port}`),
+);
+ipcMain.handle("open:folder", () => shell.openPath(settings.root));
 
-ipcMain.handle('install:run', async () => {
-  if (installing) return { ok: false, error: 'กำลังติดตั้งอยู่แล้ว' };
-  installing = true; pushStatus();
-  const inst = new Installer({ dir: userRuntime(), log, onProgress: (pct, text) => send('install', { pct, text }) });
-  try { await inst.installAll(); return { ok: true }; }
-  catch (e) { return fail(e); }
-  finally { installing = false; pushStatus(); }
+ipcMain.handle("install:run", async () => {
+  if (installing) return { ok: false, error: "กำลังติดตั้งอยู่แล้ว" };
+  installing = true;
+  pushStatus();
+  const inst = new Installer({
+    dir: userRuntime(),
+    log,
+    onProgress: (pct, text) => send("install", { pct, text }),
+  });
+  try {
+    await inst.installAll();
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  } finally {
+    installing = false;
+    pushStatus();
+  }
 });
 
 /* ---------- ส่วนประกอบ & อัปเดตเซิร์ฟเวอร์ ---------- */
-const newInstaller = () => new Installer({ dir: userRuntime(), log, onProgress: (pct, text) => send('install', { pct, text }) });
+const newInstaller = () =>
+  new Installer({
+    dir: userRuntime(),
+    log,
+    onProgress: (pct, text) => send("install", { pct, text }),
+  });
 
 function compList() {
   const act = maria.active();
-  const list = newInstaller().listInstalled().map((e) => ({ version: e.version, active: act?.version === e.version, removable: act?.version !== e.version }));
+  const list = newInstaller()
+    .listInstalled()
+    .map((e) => ({
+      version: e.version,
+      active: act?.version === e.version,
+      removable: act?.version !== e.version,
+    }));
   const bundled = findMariadb(runtimeDirs().slice(1));
   for (const entry of [act, bundled]) {
-    if (entry?.version && !list.some(x => x.version === entry.version))
-      list.push({ version:entry.version, active:act?.version === entry.version, removable:false, external:true });
+    if (entry?.version && !list.some((x) => x.version === entry.version))
+      list.push({
+        version: entry.version,
+        active: act?.version === entry.version,
+        removable: false,
+        external: true,
+      });
   }
   list.sort((a, b) => cmp(b.version, a.version));
   return {
@@ -184,84 +481,139 @@ async function checkUpdates(force = false) {
   updateInfo = null;
   if (act?.version && !act.custom) {
     const s = remote.find((x) => x.series === seriesOf(act.version));
-    if (s && cmp(s.latest, act.version) > 0) updateInfo = { version: s.latest, series: s.series };
+    if (s && cmp(s.latest, act.version) > 0)
+      updateInfo = { version: s.latest, series: s.series };
   }
-  settings.lastUpdateCheck = Date.now(); saveSettings();
+  settings.lastUpdateCheck = Date.now();
+  saveSettings();
   pushStatus();
   return remote;
 }
 
 // ติดตั้งเวอร์ชันใหม่เคียงของเดิม → หยุดบริการ → (สำรองข้อมูลถ้าข้ามซีรีส์) → สลับ → เริ่มใหม่ → ถ้าเปิดไม่ขึ้นย้อนกลับให้เอง
-async function updateMariaDb({ version, backup: makeBackup = true, repair = false } = {}) {
-  if (installing) return { ok: false, error: 'กำลังดำเนินการอยู่แล้ว' };
-  version = String(version || '');
-  if (!VERSION_RE.test(version)) return { ok: false, error: 'รูปแบบเวอร์ชันไม่ถูกต้อง' };
-  if (maria.starting) return {ok:false,error:'Wait for MariaDB to finish starting'};
-  if (backup?.active) return {ok:false,error:'Database backup in progress'};
-  if (maria.active()?.custom) return { ok: false, error: 'คุณตั้ง "mariadbBasedir" เองใน settings.json จึงอัปเดตจากในโปรแกรมไม่ได้' };
-  installing = true; pushStatus();
+async function updateMariaDb({
+  version,
+  backup: makeBackup = true,
+  repair = false,
+} = {}) {
+  if (installing) return { ok: false, error: "กำลังดำเนินการอยู่แล้ว" };
+  version = String(version || "");
+  if (!VERSION_RE.test(version))
+    return { ok: false, error: "รูปแบบเวอร์ชันไม่ถูกต้อง" };
+  if (maria.starting)
+    return { ok: false, error: "Wait for MariaDB to finish starting" };
+  if (backup?.active)
+    return { ok: false, error: "Database backup in progress" };
+  if (maria.active()?.custom)
+    return {
+      ok: false,
+      error:
+        'คุณตั้ง "mariadbBasedir" เองใน settings.json จึงอัปเดตจากในโปรแกรมไม่ได้',
+    };
+  installing = true;
+  pushStatus();
   const inst = newInstaller();
   const prev = maria.active();
   const wasRunning = maria.running || maria.starting;
-  const step = (pct, text) => send('install', { pct, text });
+  const step = (pct, text) => send("install", { pct, text });
   const rollback = () => {
-    const stillThere = prev?.version && inst.listInstalled().some((e) => e.version === prev.version);
+    const stillThere =
+      prev?.version &&
+      inst.listInstalled().some((e) => e.version === prev.version);
     if (stillThere) inst.activate(prev.version);
-    else writeManifest(userRuntime(), { mariadb: null });      // ตัวเดิมมากับโปรแกรม: ถอนรายการของผู้ใช้ออกให้กลับไปใช้ตัวนั้น
+    else writeManifest(userRuntime(), { mariadb: null }); // ตัวเดิมมากับโปรแกรม: ถอนรายการของผู้ใช้ออกให้กลับไปใช้ตัวนั้น
   };
   try {
     if (repair) {
-      if (wasRunning && prev?.version === version) throw Error('หยุด MariaDB ก่อนดาวน์โหลดเวอร์ชันที่ใช้อยู่ใหม่');
-      await inst.install(version, 0, 100, {force:true});
+      if (wasRunning && prev?.version === version)
+        throw Error("หยุด MariaDB ก่อนดาวน์โหลดเวอร์ชันที่ใช้อยู่ใหม่");
+      await inst.install(version, 0, 100, { force: true });
       if (prev?.version === version) inst.activate(version);
-      return {ok:true};
+      return { ok: true };
     }
     const blocked = maria.downgradeBlocked(version);
-    if (blocked) throw new Error(`ฐานข้อมูลถูกอัปเกรดเป็น MariaDB ${blocked} แล้ว ย้อนกลับไปซีรีส์ที่เก่ากว่า (${version}) ไม่ได้ เพราะข้อมูลอาจเสียหาย`);
+    if (blocked)
+      throw new Error(
+        `ฐานข้อมูลถูกอัปเกรดเป็น MariaDB ${blocked} แล้ว ย้อนกลับไปซีรีส์ที่เก่ากว่า (${version}) ไม่ได้ เพราะข้อมูลอาจเสียหาย`,
+      );
     const bundled = findMariadb(runtimeDirs().slice(1));
-    const useBundled = bundled?.version === version && !inst.listInstalled().some(e => e.version === version);
+    const useBundled =
+      bundled?.version === version &&
+      !inst.listInstalled().some((e) => e.version === version);
     if (!useBundled) await inst.install(version, 0, 80);
-    if (backup?.active) throw Error('Database backup in progress');
+    if (backup?.active) throw Error("Database backup in progress");
     if (wasRunning) {
-      step(84, 'กำลังหยุด MariaDB อย่างสุภาพ');
+      step(84, "กำลังหยุด MariaDB อย่างสุภาพ");
       await maria.stop();
-      if (maria.proc) throw Error('MariaDB ยังไม่หยุด จึงยกเลิกการสลับรุ่น');
+      if (maria.proc) throw Error("MariaDB ยังไม่หยุด จึงยกเลิกการสลับรุ่น");
     }
     const st = maria.readState();
-    if (makeBackup && maria.initialized() && (!st?.version || seriesOf(st.version) !== seriesOf(version))) {
-      step(88, 'กำลังสำรองข้อมูลก่อนอัปเกรดข้ามซีรีส์');
+    if (
+      makeBackup &&
+      maria.initialized() &&
+      (!st?.version || seriesOf(st.version) !== seriesOf(version))
+    ) {
+      step(88, "กำลังสำรองข้อมูลก่อนอัปเกรดข้ามซีรีส์");
       await maria.backupData(`before-${version}`);
     }
-    if (useBundled) writeManifest(userRuntime(), {mariadb:null});
+    if (useBundled) writeManifest(userRuntime(), { mariadb: null });
     else inst.activate(version);
     if (wasRunning) {
       step(94, `กำลังเริ่ม MariaDB ${version}`);
-      try { await maria.start(); }
-      catch (e) {
-        log('error', `เริ่ม MariaDB ${version} ไม่สำเร็จ — ย้อนกลับไปเวอร์ชันเดิม`);
+      try {
+        await maria.start();
+      } catch (e) {
+        log(
+          "error",
+          `เริ่ม MariaDB ${version} ไม่สำเร็จ — ย้อนกลับไปเวอร์ชันเดิม`,
+        );
         rollback();
-        try { await maria.start(); log('warn', `ย้อนกลับไปใช้ MariaDB ${prev?.version || 'เดิม'} แล้ว`); } catch { }
-        throw new Error(`เริ่ม MariaDB ${version} ไม่สำเร็จ จึงย้อนกลับเวอร์ชันเดิมให้แล้ว\n${e.message}`);
+        try {
+          await maria.start();
+          log("warn", `ย้อนกลับไปใช้ MariaDB ${prev?.version || "เดิม"} แล้ว`);
+        } catch { }
+        throw new Error(
+          `เริ่ม MariaDB ${version} ไม่สำเร็จ จึงย้อนกลับเวอร์ชันเดิมให้แล้ว\n${e.message}`,
+        );
       }
     }
     step(100, `ใช้ MariaDB ${version} แล้ว`);
-    log('info', `อัปเดต MariaDB เป็น ${version} เรียบร้อย — ข้อมูลฐานข้อมูลเดิมยังอยู่ครบ`);
+    log(
+      "info",
+      `อัปเดต MariaDB เป็น ${version} เรียบร้อย — ข้อมูลฐานข้อมูลเดิมยังอยู่ครบ`,
+    );
     updateInfo = null;
     return { ok: true };
-  } catch (e) { return fail(e); }
-  finally { installing = false; pushStatus(); }
+  } catch (e) {
+    return fail(e);
+  } finally {
+    installing = false;
+    pushStatus();
+  }
 }
 
 /* ตรวจความปลอดภัยเบื้องต้น (แสดงในหน้าตั้งค่า) */
-ipcMain.handle('security:check', () => {
+ipcMain.handle("security:check", () => {
   let bindOk = false;
-  try { bindOk = /^bind-address\s*=\s*127\.0\.0\.1\s*$/m.test(fs.readFileSync(maria.cfgFile, 'utf8')); } catch { bindOk = true; }   // ยังไม่เคยเริ่ม: ค่าที่โปรแกรมเขียนให้เป็น 127.0.0.1 เสมอ
+  try {
+    bindOk = /^bind-address\s*=\s*127\.0\.0\.1\s*$/m.test(
+      fs.readFileSync(maria.cfgFile, "utf8"),
+    );
+  } catch {
+    bindOk = true;
+  } // ยังไม่เคยเริ่ม: ค่าที่โปรแกรมเขียนให้เป็น 127.0.0.1 เสมอ
   return [
-    { id: 'web', ok: true },
-    { id: 'db', ok: bindOk },
-    { id: 'rootpw', ok: (settings.mariadbPassword || '').length >= 16 || !maria.installed() },
-    { id: 'studiopw', ok: !isDefaultPassword(maria, path.join(__dirname, 'admin')) },
-    { id: 'lock', ok: true },
+    { id: "web", ok: true },
+    { id: "db", ok: bindOk },
+    {
+      id: "rootpw",
+      ok: (settings.mariadbPassword || "").length >= 16 || !maria.installed(),
+    },
+    {
+      id: "studiopw",
+      ok: !isDefaultPassword(maria, path.join(__dirname, "admin")),
+    },
+    { id: "lock", ok: true },
   ];
 });
 async function checkNode(force) {
@@ -270,114 +622,299 @@ async function checkNode(force) {
   saveSettings();
   return releases;
 }
-ipcMain.handle('node:status', () => runtimes.status());
-ipcMain.handle('node:check', (_e, force) => checkNode(!!force));
-ipcMain.handle('node:manage', async (_e, action, version) => {
+ipcMain.handle("node:status", () => runtimes.status());
+ipcMain.handle("node:check", (_e, force) => checkNode(!!force));
+ipcMain.handle("node:manage", async (_e, action, version) => {
   await runtimes.manage(action, version);
   return runtimes.status();
 });
 
-ipcMain.handle('comp:list', () => compList());
-ipcMain.handle('comp:check', async (_e, force) => {
-  try { const remote = await checkUpdates(!!force); return { ok: true, remote, ...compList() }; }
-  catch (e) { return { ok: false, error: e.code === 'ENOTFOUND' || /fetch failed/i.test(e.message) ? 'เชื่อมต่ออินเทอร์เน็ตไม่ได้' : e.message }; }
+ipcMain.handle("comp:list", () => compList());
+ipcMain.handle("comp:check", async (_e, force) => {
+  try {
+    const remote = await checkUpdates(!!force);
+    return { ok: true, remote, ...compList() };
+  } catch (e) {
+    return {
+      ok: false,
+      error:
+        e.code === "ENOTFOUND" || /fetch failed/i.test(e.message)
+          ? "เชื่อมต่ออินเทอร์เน็ตไม่ได้"
+          : e.message,
+    };
+  }
 });
-ipcMain.handle('comp:install', (_e, opts) => updateMariaDb(opts));
-ipcMain.handle('comp:remove', (_e, version) => {
-  if (installing) return {ok:false,error:'Installation running'};
-  try { newInstaller().remove(String(version)); return { ok: true, ...compList() }; } catch (e) { return fail(e); }
+ipcMain.handle("comp:install", (_e, opts) => updateMariaDb(opts));
+ipcMain.handle("comp:remove", (_e, version) => {
+  if (installing) return { ok: false, error: "Installation running" };
+  try {
+    newInstaller().remove(String(version));
+    return { ok: true, ...compList() };
+  } catch (e) {
+    return fail(e);
+  }
 });
-ipcMain.handle('comp:auto', (_e, on) => { settings.autoCheckUpdates = !!on; saveSettings(); return { ok: true }; });
-ipcMain.handle('comp:backups', () => { fs.mkdirSync(maria.backupsDir, { recursive: true }); return shell.openPath(maria.backupsDir); });
-
-/* ธีม/ภาษา: เก็บไว้ที่ main เพื่อให้ DB Studio (เปิดในเบราว์เซอร์) ใช้ธีมเดียวกับแผงควบคุม */
-const UI_KEYS = ['skin', 'theme', 'accent', 'lang', 'motion', 'ambient'];
-ipcMain.handle('ui:save', (_e, prefs) => {
-  const clean = {};
-  for (const k of UI_KEYS) if (typeof prefs?.[k] === 'string' || typeof prefs?.[k] === 'boolean') clean[k] = typeof prefs[k] === 'string' ? prefs[k].slice(0, 24) : prefs[k];
-  settings.ui = clean; saveSettings();
+ipcMain.handle("comp:auto", (_e, on) => {
+  settings.autoCheckUpdates = !!on;
+  saveSettings();
   return { ok: true };
 });
-ipcMain.handle('ui:get', () => settings.ui);
-
-ipcMain.handle('mariadb:choose-base', async () => { if(maria.running||maria.starting||installing||backup?.active)return {ok:false,error:'Stop MariaDB before changing its installation folder'};const r=await dialog.showOpenDialog(win,{properties:['openDirectory'],title:'Choose MariaDB installation folder'});if(r.canceled)return {ok:false,cancelled:true};const base=r.filePaths[0];const existing=settings.mariadbBasedir;settings.mariadbBasedir=base;if(!maria.installed()){settings.mariadbBasedir=existing;return {ok:false,error:'MariaDB server or initialization tool not found'};}if(fs.existsSync(maria.dataDir)){settings.mariadbBasedir=existing;return {ok:false,error:'Existing database detected. Do not change binaries without a verified backup and compatible migration.'};}saveSettings();pushStatus();return {ok:true}; });
-ipcMain.handle('mariadb:start', async (_e, port) => {
-  if (installing) return {ok:false,error:'Installation running'};
-  const n = Number(port);
-  if (!Number.isInteger(n) || n < 1 || n > 65535) return { ok: false, error: 'พอร์ตต้องเป็นตัวเลข 1–65535' };
-  settings.mariadbPort = n; saveSettings();
-  try { await maria.start(); return { ok: true }; } catch (e) { return fail(e); }
+ipcMain.handle("comp:backups", () => {
+  fs.mkdirSync(maria.backupsDir, { recursive: true });
+  return shell.openPath(maria.backupsDir);
 });
-ipcMain.handle('mariadb:stop', async () => { try { if(installing)throw Error('Installation running');if(backup?.active)throw Error('Wait for database backup to finish');await maria.stop(); return { ok: true }; } catch (e) { return fail(e); } });
-ipcMain.handle('mariadb:copy', () => { clipboard.writeText(maria.password()); log('info', 'คัดลอกรหัสผ่านผู้ใช้ root ของ MariaDB แล้ว'); return { ok: true }; });
+
+/* ธีม/ภาษา: เก็บไว้ที่ main เพื่อให้ DB Studio (เปิดในเบราว์เซอร์) ใช้ธีมเดียวกับแผงควบคุม */
+const UI_KEYS = ["skin", "theme", "accent", "lang", "motion", "ambient"];
+ipcMain.handle("ui:save", (_e, prefs) => {
+  const clean = {};
+  for (const k of UI_KEYS)
+    if (typeof prefs?.[k] === "string" || typeof prefs?.[k] === "boolean")
+      clean[k] =
+        typeof prefs[k] === "string" ? prefs[k].slice(0, 24) : prefs[k];
+  settings.ui = clean;
+  saveSettings();
+  return { ok: true };
+});
+ipcMain.handle("ui:get", () => settings.ui);
+
+ipcMain.handle("mariadb:choose-base", async () => {
+  if (maria.running || maria.starting || installing || backup?.active)
+    return {
+      ok: false,
+      error: "Stop MariaDB before changing its installation folder",
+    };
+  const r = await dialog.showOpenDialog(win, {
+    properties: ["openDirectory"],
+    title: "Choose MariaDB installation folder",
+  });
+  if (r.canceled) return { ok: false, cancelled: true };
+  const base = r.filePaths[0];
+  const existing = settings.mariadbBasedir;
+  settings.mariadbBasedir = base;
+  if (!maria.installed()) {
+    settings.mariadbBasedir = existing;
+    return {
+      ok: false,
+      error: "MariaDB server or initialization tool not found",
+    };
+  }
+  if (fs.existsSync(maria.dataDir)) {
+    settings.mariadbBasedir = existing;
+    return {
+      ok: false,
+      error:
+        "Existing database detected. Do not change binaries without a verified backup and compatible migration.",
+    };
+  }
+  saveSettings();
+  pushStatus();
+  return { ok: true };
+});
+ipcMain.handle("mariadb:start", async (_e, port) => {
+  if (installing) return { ok: false, error: "Installation running" };
+  const n = Number(port);
+  if (!Number.isInteger(n) || n < 1 || n > 65535)
+    return { ok: false, error: "พอร์ตต้องเป็นตัวเลข 1–65535" };
+  settings.mariadbPort = n;
+  saveSettings();
+  try {
+    await maria.start();
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+});
+ipcMain.handle("mariadb:stop", async () => {
+  try {
+    if (installing) throw Error("Installation running");
+    if (backup?.active) throw Error("Wait for database backup to finish");
+    await maria.stop();
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+});
+ipcMain.handle("mariadb:copy", () => {
+  clipboard.writeText(maria.password());
+  log("info", "คัดลอกรหัสผ่านผู้ใช้ root ของ MariaDB แล้ว");
+  return { ok: true };
+});
 
 /* ปุ่มหน้าต่าง (traffic lights) สำหรับ Windows/Linux ที่ใช้หน้าต่างแบบไร้กรอบ */
 const winOf = (e) => BrowserWindow.fromWebContents(e.sender);
-ipcMain.handle('win:minimize', (e) => winOf(e)?.minimize());
-ipcMain.handle('win:maximize', (e) => { const w = winOf(e); if (w) { w.isMaximized() ? w.unmaximize() : w.maximize(); } });
-ipcMain.handle('win:close', (e) => winOf(e)?.close());
+ipcMain.handle("win:minimize", (e) => winOf(e)?.minimize());
+ipcMain.handle("win:maximize", (e) => {
+  const w = winOf(e);
+  if (w) {
+    w.isMaximized() ? w.unmaximize() : w.maximize();
+  }
+});
+ipcMain.handle("win:close", (e) => winOf(e)?.close());
 
-ipcMain.handle('clip:write', (_e, text) => { clipboard.writeText(String(text).slice(0, 500000)); return { ok: true }; });
-ipcMain.handle('open:dbadmin', () => control ? shell.openExternal(control.adminUrl) : null);
+ipcMain.handle("clip:write", (_e, text) => {
+  clipboard.writeText(String(text).slice(0, 500000));
+  return { ok: true };
+});
+ipcMain.handle("open:dbadmin", () =>
+  control ? shell.openExternal(control.adminUrl) : null,
+);
 
 /* ---------- หน้าต่าง / วงจรชีวิต ---------- */
 function createWindow() {
-  const isMac = process.platform === 'darwin';
+  const isMac = process.platform === "darwin";
   const opts = {
-    width: 980, height: 850, minWidth: 720, minHeight: 600,
-    title: 'JSampp Panel',
-    icon: path.join(__dirname, 'renderer', 'icon.png'),
+    width: 980,
+    height: 850,
+    minWidth: 720,
+    minHeight: 600,
+    title: "JSAMPP Panel",
+    icon: path.join(__dirname, "renderer", "icon.png"),
     show: false,
     autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, allowRunningInsecureContent: false },
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+    },
   };
   if (isMac) {
     // macOS: ปุ่ม traffic lights จริง + พื้นหลังโปร่งแสง (vibrancy)
-    Object.assign(opts, { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 18 }, vibrancy: 'under-window', visualEffectState: 'followWindow', backgroundColor: '#00000000' });
+    Object.assign(opts, {
+      titleBarStyle: "hiddenInset",
+      trafficLightPosition: { x: 16, y: 18 },
+      vibrancy: "under-window",
+      visualEffectState: "followWindow",
+      backgroundColor: "#00000000",
+    });
   } else {
     // Windows/Linux: หน้าต่างไร้กรอบ วาดปุ่มแบบ macOS เอง
-    Object.assign(opts, { frame: false, backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e20' : '#f2f2f5' });
+    Object.assign(opts, {
+      frame: false,
+      backgroundColor: nativeTheme.shouldUseDarkColors ? "#1e1e20" : "#f2f2f5",
+    });
   }
   win = new BrowserWindow(opts);
-  win.once('ready-to-show', () => win.show());
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.once("ready-to-show", () => win.show());
+  win.loadFile(path.join(__dirname, "renderer", "index.html"));
 }
 
 if (!smokeMode && !app.requestSingleInstanceLock()) app.exit(0);
-app.setName('JSampp Panel');
+app.setName("JSAMPP Panel");
 // ล็อกหน้าต่างให้เปิดได้แค่หน้าของโปรแกรมเอง: ห้ามนำทางไปที่อื่น ห้ามเปิดหน้าต่างใหม่ ห้ามขอสิทธิ์กล้อง/ไมค์/ตำแหน่ง ฯลฯ
-app.on('web-contents-created', (_e, wc) => {
-  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
-  wc.on('will-navigate', (e, url) => { if (url !== require('url').pathToFileURL(path.join(__dirname,'renderer','index.html')).href) e.preventDefault(); });
-  wc.on('will-attach-webview', (e) => e.preventDefault());
+app.on("web-contents-created", (_e, wc) => {
+  wc.setWindowOpenHandler(() => ({ action: "deny" }));
+  wc.on("will-navigate", (e, url) => {
+    if (
+      url !==
+      require("url").pathToFileURL(
+        path.join(__dirname, "renderer", "index.html"),
+      ).href
+    )
+      e.preventDefault();
+  });
+  wc.on("will-attach-webview", (e) => e.preventDefault());
 });
 
 app.whenReady().then(() => {
   // ตัวติดตั้งเรียกด้วย --init: สร้าง Documents/JSAdmin/htdocs พร้อมไฟล์ตัวอย่าง แล้วออกทันที
-  if (process.argv.includes('--init')) {
-    try { loadSettings(); return app.exit(0); } catch (e) { console.error(e.message); return app.exit(1); }
+  if (process.argv.includes("--init")) {
+    try {
+      loadSettings();
+      return app.exit(0);
+    } catch (e) {
+      console.error(e.message);
+      return app.exit(1);
+    }
   }
-  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-  if (process.platform === 'darwin') { try { app.dock.setIcon(nativeImage.createFromPath(path.join(__dirname, 'build', 'icon-macos.png'))); } catch { } }
-  try { loadSettings(); } catch(e) { dialog.showErrorBox('JSampp data location',e.message); return app.exit(1); }
+  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) =>
+    cb(false),
+  );
+  if (process.platform === "darwin") {
+    try {
+      app.dock.setIcon(
+        nativeImage.createFromPath(
+          path.join(__dirname, "build", "icon-macos.png"),
+        ),
+      );
+    } catch { }
+  }
+  try {
+    loadSettings();
+  } catch (e) {
+    dialog.showErrorBox("JSAMPP data location", e.message);
+    return app.exit(1);
+  }
   // Homebrew MariaDB is user-installed; do not run brew or start an external service automatically.
-  if(process.platform==='darwin'&&!settings.mariadbBasedir&&!resolveBase()&&!fs.existsSync(path.join(settings.dataRoot,'mariadb','data'))){const base=['/opt/homebrew/opt/mariadb','/usr/local/opt/mariadb'].find(d=>['bin/mariadbd','bin/mariadb-install-db'].every(n=>fs.existsSync(path.join(d,n))));if(base){settings.mariadbBasedir=base;saveSettings();}}
-  maria = new MariaDb({ settings, save: saveSettings, resolveBase, dataRoot: settings.dataRoot, log, onChange: pushStatus });
-  runtimes = new NodeRuntimes(path.join(app.getPath('userData'), 'node-runtimes'), {
-    bundledRoot: path.join(app.isPackaged ? process.resourcesPath : __dirname, 'runtime', 'node-runtimes'),
-    inUse: version => !!projects?.runtimeInUse(version),
+  if (
+    process.platform === "darwin" &&
+    !settings.mariadbBasedir &&
+    !resolveBase() &&
+    !fs.existsSync(path.join(settings.dataRoot, "mariadb", "data"))
+  ) {
+    const base = ["/opt/homebrew/opt/mariadb", "/usr/local/opt/mariadb"].find(
+      (d) =>
+        ["bin/mariadbd", "bin/mariadb-install-db"].every((n) =>
+          fs.existsSync(path.join(d, n)),
+        ),
+    );
+    if (base) {
+      settings.mariadbBasedir = base;
+      saveSettings();
+    }
+  }
+  maria = new MariaDb({
+    settings,
+    save: saveSettings,
+    resolveBase,
+    dataRoot: settings.dataRoot,
+    log,
     onChange: pushStatus,
-    onProgress: (version,pct) => send('node:progress', {version,pct}),
   });
-  backup=new BackupScheduler({maria,root:path.join(maria.backupsDir,'scheduled'),settings,save:saveSettings,log});backup.start();
+  runtimes = new NodeRuntimes(
+    path.join(app.getPath("userData"), "node-runtimes"),
+    {
+      bundledRoot: path.join(
+        app.isPackaged ? process.resourcesPath : __dirname,
+        "runtime",
+        "node-runtimes",
+      ),
+      inUse: (version) => !!projects?.runtimeInUse(version),
+      onChange: pushStatus,
+      onProgress: (version, pct) => send("node:progress", { version, pct }),
+    },
+  );
+  backup = new BackupScheduler({
+    maria,
+    root: path.join(maria.backupsDir, "scheduled"),
+    settings,
+    save: saveSettings,
+    log,
+  });
+  backup.start();
   createWindow();
-  if(smokeMode){(async()=>{try{if(win.webContents.isLoading())await new Promise((ok,bad)=>{win.webContents.once('did-finish-load',ok);win.webContents.once('did-fail-load',(_e,code,msg)=>bad(Error(msg+' '+code)));});const nodePanel = await win.webContents.executeJavaScript(`(async () => {
+  if (smokeMode) {
+    (async () => {
+      try {
+        if (win.webContents.isLoading())
+          await new Promise((ok, bad) => {
+            win.webContents.once("did-finish-load", ok);
+            win.webContents.once("did-fail-load", (_e, code, msg) =>
+              bad(Error(msg + " " + code)),
+            );
+          });
+        const nodePanel = await win.webContents
+          .executeJavaScript(`(async () => {
     const state = await window.api.node.status();
     return Array.isArray(state.installed) && typeof window.createRuntimeManager === 'function' &&
       typeof window.Updates?.open === 'function' && !!document.getElementById('tab-node');
   })()`);
-  if (!nodePanel) throw Error('Node manager failed to load');
-  const storagePanel = await win.webContents.executeJavaScript(`(async () => {
+        if (!nodePanel) throw Error("Node manager failed to load");
+        const storagePanel = await win.webContents
+          .executeJavaScript(`(async () => {
     document.getElementById('storage-open').click();
     const dialog = document.getElementById('storage-dialog');
     for (let attempt = 0; attempt < 100 && document.getElementById('storage-refresh').disabled; attempt++) {
@@ -388,26 +925,113 @@ app.whenReady().then(() => {
     dialog.close();
     return !!ready;
   })()`);
-  if (!storagePanel) throw Error('Project storage failed to load');
-  const getPort=()=>new Promise((ok,bad)=>{const n=require('net').createServer();n.once('error',bad);n.listen(0,'127.0.0.1',()=>{const p=n.address().port;n.close(()=>ok(p));});});settings.adminPort=await getPort();const wp=await getPort();const result=await startServer(wp);if(!result.ok)throw Error(result.error);if(app.isPackaged){const profile=require('./release-info.json').profile;if(profile!=='core'){const rt=runtimes.resolve('auto');if(!rt)throw Error('Bundled Node missing');const exec=require('child_process').execFileSync;exec(rt.node,['--version'],{timeout:10000});exec(rt.node,[rt.npm,'--version'],{timeout:15000});if(profile==='full'){if(!maria.installed())throw Error('Bundled MariaDB missing');settings.mariadbPort=await getPort();await maria.start();const db=await maria.connect();try{const [rows]=await db.query('SELECT 1 AS ok');if(rows[0].ok!==1)throw Error('MariaDB query failed');}finally{await db.end();await maria.stop();}}}}const r=await fetch(new URL(control.url).origin+'/portal/');if(!r.ok||!(await r.text()).includes('Workspace Tools'))throw Error('Portal smoke failed');const security=await win.webContents.executeJavaScript('typeof window.require === "undefined" && typeof window.process === "undefined"');if(!security)throw Error('Renderer Node integration enabled');await stopServer();await backup.stop();if(process.env.JSAMPP_SMOKE_MARKER)fs.writeFileSync(process.env.JSAMPP_SMOKE_MARKER,'JSAMPP_ELECTRON_SMOKE_OK');console.log('JSAMPP_ELECTRON_SMOKE_OK');app.exit(0);}catch(e){console.error(e);await stopServer();await backup.stop();await maria?.stop().catch(()=>{});app.exit(1);}})();return;}
+        if (!storagePanel) throw Error("Project storage failed to load");
+        const getPort = () =>
+          new Promise((ok, bad) => {
+            const n = require("net").createServer();
+            n.once("error", bad);
+            n.listen(0, "127.0.0.1", () => {
+              const p = n.address().port;
+              n.close(() => ok(p));
+            });
+          });
+        settings.adminPort = await getPort();
+        const wp = await getPort();
+        const result = await startServer(wp);
+        if (!result.ok) throw Error(result.error);
+        if (app.isPackaged) {
+          const profile = require("./release-info.json").profile;
+          if (profile !== "core") {
+            const rt = runtimes.resolve("auto");
+            if (!rt) throw Error("Bundled Node missing");
+            const exec = require("child_process").execFileSync;
+            exec(rt.node, ["--version"], { timeout: 10000 });
+            exec(rt.node, [rt.npm, "--version"], { timeout: 15000 });
+            if (profile === "full") {
+              if (!maria.installed()) throw Error("Bundled MariaDB missing");
+              settings.mariadbPort = await getPort();
+              await maria.start();
+              const db = await maria.connect();
+              try {
+                const [rows] = await db.query("SELECT 1 AS ok");
+                if (rows[0].ok !== 1) throw Error("MariaDB query failed");
+              } finally {
+                await db.end();
+                await maria.stop();
+              }
+            }
+          }
+        }
+        const r = await fetch(new URL(control.url).origin + "/portal/");
+        if (!r.ok || !(await r.text()).includes("Workspace Tools"))
+          throw Error("Portal smoke failed");
+        const security = await win.webContents.executeJavaScript(
+          'typeof window.require === "undefined" && typeof window.process === "undefined"',
+        );
+        if (!security) throw Error("Renderer Node integration enabled");
+        await stopServer();
+        await backup.stop();
+        if (process.env.JSAMPP_SMOKE_MARKER)
+          fs.writeFileSync(
+            process.env.JSAMPP_SMOKE_MARKER,
+            "JSAMPP_ELECTRON_SMOKE_OK",
+          );
+        console.log("JSAMPP_ELECTRON_SMOKE_OK");
+        app.exit(0);
+      } catch (e) {
+        console.error(e);
+        await stopServer();
+        await backup.stop();
+        await maria?.stop().catch(() => { });
+        app.exit(1);
+      }
+    })();
+    return;
+  }
 
   // Application updates are informational only: no unattended execution of downloaded code.
-  if(app.isPackaged) setTimeout(async()=>{try{const u=await releaseStatus(app.getVersion(),require('./release-info.json'));if(u.available&&!quitting)log('info',`JSampp ${u.latest} available — Settings → Software Update`);}catch{}},8000);
+  if (app.isPackaged)
+    setTimeout(async () => {
+      try {
+        const u = await releaseStatus(
+          app.getVersion(),
+          require("./release-info.json"),
+        );
+        if (u.available && !quitting)
+          log(
+            "info",
+            `JSAMPP ${u.latest} available — Settings → Software Update`,
+          );
+      } catch { }
+    }, 8000);
   // ตรวจเวอร์ชันใหม่เงียบๆ วันละครั้ง (ปิดได้ในหน้า "ส่วนประกอบ")
   function checkDaily() {
     if (settings.autoCheckUpdates === false || quitting) return;
-    const due = at => Date.now() - (at || 0) >= 86400000;
-    if (!installing && supported().mariadb && !maria.active()?.custom && due(settings.lastUpdateCheck))
-      checkUpdates().catch(e => log('warn', 'MariaDB: ' + e.message));
-    if (due(settings.lastNodeCheck)) checkNode(false).catch(e => log('warn', 'Node.js: ' + e.message));
+    const due = (at) => Date.now() - (at || 0) >= 86400000;
+    if (
+      !installing &&
+      supported().mariadb &&
+      !maria.active()?.custom &&
+      due(settings.lastUpdateCheck)
+    )
+      checkUpdates().catch((e) => log("warn", "MariaDB: " + e.message));
+    if (due(settings.lastNodeCheck))
+      checkNode(false).catch((e) => log("warn", "Node.js: " + e.message));
   }
   setTimeout(checkDaily, 5000);
   setInterval(checkDaily, 3600000).unref();
 });
 // ปิดโปรแกรม: หยุดทุกบริการให้เรียบร้อยก่อน (โดยเฉพาะ MariaDB ต้องปิดอย่างสุภาพเพื่อไม่ให้ข้อมูลเสียหาย)
-app.on('before-quit', (e) => {
+app.on("before-quit", (e) => {
   if (quitting) return;
-  e.preventDefault(); quitting = true;
-  Promise.allSettled([stopServer(), (async()=>{await backup?.stop();await maria?.stop();})()]).finally(() => app.exit(0));
+  e.preventDefault();
+  quitting = true;
+  Promise.allSettled([
+    stopServer(),
+    (async () => {
+      await backup?.stop();
+      await maria?.stop();
+    })(),
+  ]).finally(() => app.exit(0));
 });
-app.on('window-all-closed', () => app.quit());
+app.on("window-all-closed", () => app.quit());

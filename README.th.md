@@ -26,12 +26,12 @@ DB Studio แยก origin และเพิ่ม Portal จัดการโ
 | DB Admin | หน้าจัดการฐานข้อมูลในตัว (คล้าย phpMyAdmin) เข้าที่ `http://localhost:8080/jsadmin/` |
 
 ## ไฟล์โปรเจกต์เก็บที่ไหน
-**ที่เก็บข้อมูล:** เมื่อรันจากโฟลเดอร์โปรแกรม (`Start-JSampp.bat` หรือ `npm start`) `htdocs/` และ `mariadb/` อยู่ในโฟลเดอร์โปรแกรมเลย ตรวจตำแหน่งข้อมูลเดิมก่อนเปลี่ยนโฟลเดอร์ แอปไม่ย้ายข้อมูลเดิมอัตโนมัติ ส่วนแบบติดตั้งด้วย Setup.exe ยังใช้ `Documents/JSAdmin`
+**ที่เก็บข้อมูล:** เมื่อรันจากโฟลเดอร์โปรแกรม (`Start-JSAMPP.bat` หรือ `npm start`) `htdocs/` และ `mariadb/` อยู่ในโฟลเดอร์โปรแกรมเลย ตรวจตำแหน่งข้อมูลเดิมก่อนเปลี่ยนโฟลเดอร์ แอปไม่ย้ายข้อมูลเดิมอัตโนมัติ ส่วนแบบติดตั้งด้วย Setup.exe ยังใช้ `Documents/JSAdmin`
 
 แบบติดตั้ง: `Documents/JSAdmin/htdocs/` (ถ้าใช้ OneDrive อาจอยู่ใต้ `OneDrive/Documents`) โปรแกรมสร้างโฟลเดอร์และใส่ไฟล์ตัวอย่างให้เอง ทั้งตอนติดตั้งด้วย Setup.exe และตอนเปิดโปรแกรม ถ้าโฟลเดอร์มีไฟล์อยู่แล้วจะไม่เขียนทับ
 
 ## หน่วยความจำ (RAM)
-ปิดโปรแกรม แล้วแก้ `"memoryProfile"` ใน `settings.json` (Windows: `%APPDATA%\JSampp Panel\`)
+ปิดโปรแกรม แล้วแก้ `"memoryProfile"` ใน `settings.json` (Windows: `%APPDATA%\JSAMPP Panel\`)
 
 | ค่า | buffer pool | การเชื่อมต่อสูงสุด |
 |---|---|---|
@@ -176,11 +176,11 @@ htdocs/
 
 | ระบบ | ไฟล์ | ทำอะไร |
 |---|---|---|
-| Windows | `Start-JSampp.bat` | ดับเบิลคลิก → ครั้งแรกติดตั้งส่วนประกอบให้เอง (ต้องมี Node.js) ครั้งต่อไปเปิดทันที |
-| Windows | `Start-JSampp-Hidden.vbs` | เปิดโดยไม่มีหน้าต่างดำ |
-| Windows | `Create-Desktop-Shortcut.bat` | สร้างไอคอน "JSampp Panel" บน Desktop (ปักไว้ที่ Taskbar ได้) |
-| macOS | `Start-JSampp.command` | ดับเบิลคลิก |
-| Linux | `start-jsampp.sh` | ดับเบิลคลิก หรือ `./start-jsampp.sh` |
+| Windows | `Start-JSAMPP.bat` | ดับเบิลคลิก → ครั้งแรกติดตั้งส่วนประกอบให้เอง (ต้องมี Node.js) ครั้งต่อไปเปิดทันที |
+| Windows | `Start-JSAMPP-Hidden.vbs` | เปิดโดยไม่มีหน้าต่างดำ |
+| Windows | `Create-Desktop-Shortcut.bat` | สร้างไอคอน "JSAMPP Panel" บน Desktop (ปักไว้ที่ Taskbar ได้) |
+| macOS | `Start-JSAMPP.command` | ดับเบิลคลิก |
+| Linux | `start-JSAMPP.sh` | ดับเบิลคลิก หรือ `./start-JSAMPP.sh` |
 
 อยากได้ไฟล์ติดตั้งแบบ Setup.exe ที่ไม่ต้องมี Node.js: รัน `npm run dist` (ได้ไฟล์ใน `dist/`)
 ความปลอดภัยดูใน [SECURITY.md](SECURITY.md)
