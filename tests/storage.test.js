@@ -44,6 +44,21 @@ test('storage sizes and removes only selected generated files', async t => {
   await assert.rejects(storage.clean(projects, keys));
 });
 
+test('cleanup accepts a root alias that realpath expands', async t => {
+  const { root, projects, storage, dir } = setup(t);
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'jsampp-alias-'));
+  t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
+  // Model a workspace whose stored path differs from the native realpath.
+  const alias = path.join(parent, 'workspace');
+  fs.symlinkSync(root, alias, 'junction');
+  projects.root = alias;
+  const { rows: [row] } = await storage.scan(projects);
+  const keys = row.items.filter(item => item.relative !== 'node_modules').map(item => item.key);
+  assert.deepEqual(await storage.clean(projects, keys), { removed: 12, failed: [] });
+  assert.equal(fs.existsSync(path.join(dir, 'logs', 'debug.log')), false);
+  assert.ok(fs.existsSync(path.join(dir, 'data', 'store.sqlite')));
+});
+
 test('cleanup rechecks project state, and start is blocked during cleanup', async t => {
   const { projects, storage } = setup(t);
   const { rows: [row] } = await storage.scan(projects);
