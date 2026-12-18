@@ -100,7 +100,7 @@ let sharing = null, shareHosts = [], selectedSite = null;
 function showSharing() {
     $("shared-site").hidden = !sharing;
     if (!sharing) return;
-    $("shared-name").textContent = sharing.id;
+    $("shared-name").textContent = sharing.id + (sharing.paused ? L(" · พักการแชร์ระหว่างอัปเดต", " · Paused for maintenance") : "");
     $("shared-url").href = sharing.url;
     $("shared-url").textContent = sharing.url;
 }

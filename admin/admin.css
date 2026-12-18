@@ -1215,22 +1215,6 @@ html[data-theme="dark"] .badge.ai {
   min-width: 180px;
 }
 
-.colrow {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin-bottom: 8px;
-  flex-wrap: wrap;
-  padding: 9px 11px;
-  background: var(--panel-alt);
-  border: 1px solid var(--line);
-  border-radius: 9px;
-}
-
-.colrow input:not([type=checkbox]) {
-  width: 130px;
-}
-
 pre.code {
   background: var(--side);
   color: var(--side-ink);

@@ -296,16 +296,37 @@ input[type=radio] {
   color: var(--side-ink);
 }
 
-#side .grp-btn,
+#side .grp-tog {
+  margin-inline: 4px;
+  border-radius: 6px;
+  box-shadow: inset 3px 0 transparent;
+  transition: background-color 120ms, box-shadow 120ms;
+}
+
+#side .grp-btn {
+  margin-left: 0;
+  padding: 4px 6px;
+  transform: none;
+  color: var(--side-muted);
+  transition: color 120ms;
+}
+
+#side .grp-tog:has(.grp-btn:is(:hover, :focus-visible)) {
+  background-color: color-mix(in srgb, var(--accent) 15%, transparent);
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+#side .grp-btn:is(:hover, :focus-visible):not(:disabled) {
+  background: transparent;
+  color: var(--side-ink);
+}
+
 #side .side-tog {
   transform: translateY(-50%);
   color: var(--side-muted);
   border-radius: 5px;
 }
 
-#side .grp-btn:hover:not(:disabled) { transform: none; }
-
-#side .grp-btn:hover:not(:disabled),
 #side .side-tog:hover:not(:disabled) {
   background: var(--side-hover);
   color: var(--side-ink);
@@ -625,7 +646,6 @@ pre.code {
 }
 
 .drawer,
-.colrow,
 .insert-card {
   border: 0;
   border-radius: 10px;

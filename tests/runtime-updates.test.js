@@ -356,3 +356,78 @@ test("Portal and desktop share the Node preference and version removal rules", a
   assert.equal((await post("remove", "22.10.0")).status, 200);
   assert.deepEqual(runtimes.versions(), []);
 });
+
+const { checkNode, duringMaintenance } = require("../lib/maintenance");
+const { snapshot, restore, snapshots } = require("../lib/db-recovery");
+const { MariaDb } = require("../lib/mariadb");
+
+test("patch snapshots verify contents, retain current data and reject incomplete copies", async t => {
+  const dataRoot = temp(t);
+  const db = new MariaDb({ dataRoot, settings: {}, resolveBase: () => ({version:v}) });
+  const file = path.join(db.dataDir, "mysql", "table");
+  put(db.dataDir, "mysql/table", "original");
+  db.writeState({version:v});
+  db.proc = {};
+  await assert.rejects(snapshot(db, "before-11.8.11"), /Stop MariaDB/);
+  db.proc = null;
+  const copy = await snapshot(db, "before-11.8.11");
+  fs.writeFileSync(file, "later");
+  await assert.rejects(restore(db, "../data", () => {}), /Invalid/);
+  await assert.rejects(restore(db, copy.id, () => { throw Error("missing runtime"); }), /missing runtime/);
+  assert.equal(fs.readFileSync(file, "utf8"), "later");
+  db.start = async () => { throw Error("could not start"); };
+  await assert.rejects(restore(db, copy.id, () => {}, { restart: true }), /could not start/);
+  assert.equal(fs.readFileSync(file, "utf8"), "later");
+  assert.equal(snapshots(db).length, 1);
+  await restore(db, copy.id, version => assert.equal(version, v));
+  assert.equal(fs.readFileSync(file, "utf8"), "original");
+  const undo = snapshots(db).find(row => row.reason === "before-restore");
+  await restore(db, undo.id, () => {});
+  assert.equal(fs.readFileSync(file, "utf8"), "later");
+  put(db.backupsDir, copy.id + "/data/mysql/table", "modified");
+  await assert.rejects(restore(db, copy.id, () => {}), /checksum/);
+  assert.equal(fs.readFileSync(file, "utf8"), "later");
+});
+
+test("Node rollback persists across restarts and checks only affected services", async t => {
+  const dir = temp(t), root = path.join(dir, "runtimes"), site = path.join(dir, "site");
+  nodeFixture(root, "20.19.0");
+  nodeFixture(root, "22.10.0");
+  const r = new NodeRuntimes(root);
+  r.select("20.19.0");
+  const again = new NodeRuntimes(root);
+  assert.equal(again.previous, "22.10.0");
+  const service = { role: "app", runtime: "auto", dir: "." };
+  put(site, "package.json", JSON.stringify({ engines: { node: "^20.0.0 || >=23" } }));
+  const projects = { scan: () => [{id:"site",dir:site,config:{services:[service]}}] };
+  await assert.rejects(checkNode(projects, again, "rollback"), /site.*requires/);
+  await checkNode(projects, again, "select", "20.19.0");
+  service.runtime = "20.19.0";
+  await checkNode(projects, again, "rollback");
+  await again.manage("rollback");
+  assert.equal(new NodeRuntimes(root).effective(), "22.10.0");
+  assert.equal(again.previous, "20.19.0");
+});
+
+test("maintenance pauses only shared traffic and honors manual stop", async t => {
+  const root = temp(t);
+  put(root, "site/index.html", "hello");
+  const p = new Projects({root,port:8080});
+  const socket = require("node:net").createServer();
+  await new Promise(resolve => socket.listen(0, "127.0.0.1", resolve));
+  const port = socket.address().port;
+  await new Promise(resolve => socket.close(resolve));
+  await p.website.open(p, "site", "127.0.0.1", port, []);
+  t.after(() => p.stopAll());
+  const url = p.website.status().url;
+  const status = async () => (await fetch(url,{headers:{connection:"close"}})).status;
+  assert.equal(await status(), 200);
+  await assert.rejects(duringMaintenance(p, async () => {
+    assert.equal(await status(), 503);
+    await assert.rejects(p.start("site"), /Maintenance/);
+    throw Error("cancel");
+  }), /cancel/);
+  assert.equal(await status(), 200);
+  await duringMaintenance(p, async () => p.website.close());
+  assert.equal(p.website.status(), null);
+});

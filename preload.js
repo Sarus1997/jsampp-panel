@@ -17,7 +17,7 @@ contextBridge.exposeInMainWorld('api', {
     status: call('node:status'), check: call('node:check'), manage: call('node:manage'),
     progress: cb => ipcRenderer.on('node:progress', (_e, data) => cb(data)),
   },
-  comp: { list: call('comp:list'), check: call('comp:check'), install: call('comp:install'), remove: call('comp:remove'), setAuto: call('comp:auto'), openBackups: call('comp:backups') },
+  comp: { list: call('comp:list'), check: call('comp:check'), install: call('comp:install'), restore: call('comp:restore'), remove: call('comp:remove'), setAuto: call('comp:auto'), openBackups: call('comp:backups') },
   ui: { save: call('ui:save'), get: call('ui:get') },
   release: { check: call('release:check'), open: call('release:open'), data: call('data:open'), chooseMaria: call('mariadb:choose-base') },
   securityCheck: call('security:check'),

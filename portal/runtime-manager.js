@@ -37,12 +37,16 @@
     }
     async function change(action, v) {
       if (busy) return;
+      if (action !== 'remove' && action !== 'reinstall' && !confirm(t(
+        'ตรวจสอบความเข้ากันได้และพักการแชร์เว็บชั่วคราวระหว่างดำเนินการ Node.js ' + v + ' หรือไม่?',
+        'Check compatibility and temporarily pause website sharing for Node.js ' + v + '?'
+      ))) { draw(); return; }
       if (
         action === 'remove' &&
         !confirm(
           t(
-            `ลบสำเนา Node.js ${v} ที่ดาวน์โหลดไว้หรือไม่? โปรเจกต์ที่ระบุรุ่นนี้อาจต้องติดตั้งใหม่ก่อนเปิดใช้งาน`,
-            `Remove the downloaded copy of Node.js ${v}? Pinned services may need it reinstalled.`,
+            `ลบสำเนา Node.js ${v} ที่ดาวน์โหลดไว้หรือไม่? การแชร์เว็บจะพักชั่วคราว โปรเจกต์ที่ระบุรุ่นนี้อาจต้องติดตั้งใหม่ก่อนเปิดใช้งาน`,
+            `Remove the downloaded copy of Node.js ${v}? Sharing will pause. Pinned services may need it reinstalled.`,
           ),
         )
       )
@@ -51,8 +55,8 @@
         action === 'reinstall' &&
         !confirm(
           t(
-            `ดาวน์โหลด Node.js ${v} ใหม่และตรวจ SHA-256 ก่อนแทนที่สำเนาของผู้ใช้?`,
-            `Download Node.js ${v} again and verify SHA-256 before replacing the user copy?`,
+            `ดาวน์โหลด Node.js ${v} ใหม่และตรวจ SHA-256 ก่อนแทนที่สำเนาของผู้ใช้? การแชร์เว็บจะพักชั่วคราว`,
+            `Download Node.js ${v} again and verify SHA-256 before replacing the user copy? Sharing will pause.`,
           ),
         )
       )
@@ -117,6 +121,13 @@
       select.disabled = busy;
       select.onchange = () => change('select', select.value);
       controls.append(el('strong', t('ค่าเริ่มต้น', 'Default')), select);
+      if (r.previous && r.previous !== r.effective) {
+        const back = button(t('ย้อนกลับไป ', 'Roll back to ') + r.previous,
+          () => change('rollback', r.previous));
+        back.disabled = busy || !r.canRollback;
+        if (!r.canRollback) back.title = t('ต้องติดตั้งรุ่นก่อนหน้าอีกครั้ง', 'Reinstall the previous version first');
+        controls.append(back);
+      }
       host.append(
         controls,
         el(

@@ -1,6 +1,7 @@
 import { S, enc, currentDb, hashFor } from '../core/state.js';
-import { FILTER_OPS, LENGTH_DEFAULTS, TYPES } from '../core/constants.js';
-import { t } from '../core/i18n.js';
+import { columnDesigner } from '../components/column-designer.js';
+import { FILTER_OPS } from '../core/constants.js';
+import { lang, t } from '../core/i18n.js';
 import { el, put, svg, SVG, dialog, downloadText, fmtBytes, fmtNum, guard, toast } from '../core/dom.js';
 import { api, getSchema, loadDbs, reloadTables, runSql, runSqlMulti } from '../core/api.js';
 import { buildCreate, qi, strLit } from '../core/sql-utils.js';
@@ -199,27 +200,9 @@ export const databaseViews = {
     const engine = el('select', {}, ['InnoDB', 'Aria', 'MyISAM', 'MEMORY'].map((e) => el('option', { value: e }, e)));
     const tblColl = el('select', { value: 'utf8mb4_unicode_ci' }, colls.map((c) => el('option', { value: c }, c)));
     const tblComment = el('input', { placeholder: 'Comment' });
-    const list = el('div', {});
-
-    const draw = () => list.replaceChildren(...rows.map((r, i) => {
-      const lenInp = el('input', { value: r.len, placeholder: 'Len', style: 'width:95px;', oninput: (e) => { r.len = e.target.value; } });
-      const defInp = el('input', { value: r.def, placeholder: 'Default', style: 'width:110px;', disabled: r.defMode !== 'USER', oninput: (e) => { r.def = e.target.value; } });
-      return el('div', { class: 'colrow' },
-        el('strong', { style: 'min-width:22px;' }, `${i + 1}.`),
-        el('input', { value: r.name, placeholder: 'Column', oninput: (e) => { r.name = e.target.value; } }),
-        el('select', { value: r.type, onchange: (e) => { r.type = e.target.value; if (!r.len && LENGTH_DEFAULTS[r.type]) { r.len = LENGTH_DEFAULTS[r.type]; lenInp.value = r.len; } } }, TYPES.map((tp) => el('option', { value: tp }, tp))),
-        lenInp,
-        el('select', { value: r.defMode, onchange: (e) => { r.defMode = e.target.value; defInp.disabled = r.defMode !== 'USER'; } }, [['NONE', 'None'], ['USER', 'Custom'], ['NULL', 'NULL'], ['CURRENT_TIMESTAMP', 'CURRENT_TIMESTAMP']].map(([v, l]) => el('option', { value: v }, l))),
-        defInp,
-        el('select', { value: r.attr, onchange: (e) => { r.attr = e.target.value; } }, [['', '— Attr —'], ['UNSIGNED', 'UNSIGNED'], ['ZEROFILL', 'ZEROFILL'], ['UNSIGNED ZEROFILL', 'UNSIGNED ZEROFILL'], ['ON UPDATE CURRENT_TIMESTAMP', 'ON UPDATE CURRENT_TIMESTAMP']].map(([v, l]) => el('option', { value: v }, l))),
-        el('select', { value: r.index, onchange: (e) => { r.index = e.target.value; } }, [['', '— Index —'], ['PRIMARY', 'PRIMARY'], ['UNIQUE', 'UNIQUE'], ['INDEX', 'INDEX'], ['FULLTEXT', 'FULLTEXT']].map(([v, l]) => el('option', { value: v }, l))),
-        el('label', {}, el('input', { type: 'checkbox', checked: r.nn, onchange: (e) => { r.nn = e.target.checked; } }), ' NN'),
-        el('label', {}, el('input', { type: 'checkbox', checked: r.ai, onchange: (e) => { r.ai = e.target.checked; } }), ' A_I'),
-        el('input', { value: r.comment, placeholder: 'Comment', style: 'width:110px;', oninput: (e) => { r.comment = e.target.value; } }),
-        i > 0 ? el('button', { class: 'sm', onclick: () => { [rows[i - 1], rows[i]] = [rows[i], rows[i - 1]]; draw(); } }, '↑') : null,
-        rows.length > 1 ? el('button', { class: 'link danger', onclick: () => { rows.splice(i, 1); draw(); } }, t('delete')) : null);
-    }));
-    draw();
+    const list = columnDesigner(rows, colls);
+    const field = (label, control) => el('label', {}, label, control);
+    const th = lang() === 'th';
 
     const validateAndBuild = () => {
       if (!tname.value.trim()) throw new Error('Table name required');
@@ -227,9 +210,10 @@ export const databaseViews = {
       return buildCreate(tname.value.trim(), rows, engine.value, tblColl.value, tblComment.value.trim());
     };
 
-    put(box, el('div', { class: 'bar' }, tname, engine, tblColl, tblComment), list,
+    put(box, el('div', { class: 'table-options' },
+        field(th ? 'ชื่อตาราง' : 'Table name', tname), field('Engine', engine),
+        field('Collation', tblColl), field(th ? 'คำอธิบาย' : 'Comment', tblComment)), list,
       el('div', { class: 'bar' },
-        el('button', { onclick: () => { rows.push({ name: '', type: 'VARCHAR', len: '255', attr: '', nn: false, ai: false, index: '', defMode: 'NONE', def: '', collation: '', comment: '' }); draw(); } }, '+ Column'),
         el('button', { onclick: () => guard(() => dialog('SQL', el('pre', { class: 'code' }, validateAndBuild()), [], true)) }, t('ins_preview_sql')),
         el('button', { class: 'primary', onclick: () => guard(async () => { await runSql(validateAndBuild()); toast('Created'); await reloadTables(); goTab(S.db, tname.value.trim(), 'structure'); }) }, t('tab_create'))));
   },

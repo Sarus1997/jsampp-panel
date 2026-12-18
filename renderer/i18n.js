@@ -114,14 +114,21 @@
         "ข้ามซีรีส์ ({from} → {to}): จะสำรองข้อมูลก่อน แล้วปรับตารางระบบด้วย mariadb-upgrade — เมื่ออัปเกรดแล้วจะย้อนกลับไปซีรีส์เก่าไม่ได้ ดำเนินการต่อ?",
       compConfirm: "ยืนยัน",
       cancel: "ยกเลิก",
-      compBackup: "สำรองข้อมูลก่อนอัปเกรดข้ามซีรีส์",
-      compBackupHint:
-        "คัดลอกโฟลเดอร์ข้อมูลไว้ (ใช้พื้นที่ดิสก์เท่าขนาดข้อมูล) แนะนำให้เปิดไว้",
+      compBackup: "สำรองและกู้คืน MariaDB",
+      compBackupHint: "สำรองข้อมูลทั้งชุดและตรวจ SHA-256 ก่อนเปลี่ยนรุ่นทุกครั้ง รวมถึงรุ่นย่อย",
+      snapshotTitle: "เลือกสำเนาฐานข้อมูล",
+      noSnapshots: "ยังไม่มีสำเนาจากระบบอัปเดตใหม่ ไฟล์ SQL และสำเนาเก่าไม่แสดงในรายการนี้",
+      restoreDb: "กู้คืน",
+      restoreHint: "กู้คืนทุกฐานข้อมูลพร้อมรุ่นที่ตรงกัน ระบบจะเก็บข้อมูลปัจจุบันเป็นสำเนาอีกชุด",
+      restoreDownload: "ดาวน์โหลดรุ่นนี้",
+      restoreNeeds: "ต้องดาวน์โหลด MariaDB {v} ก่อนกู้คืน โดยยังไม่สลับรุ่น",
+      restoreAsk: "กู้คืนทุกฐานข้อมูลจาก {v} หรือไม่? ข้อมูลที่เพิ่มภายหลังจะอยู่ในสำเนาก่อนกู้คืน การแชร์เว็บจะพักชั่วคราว",
+      restoreOk: "กู้คืนข้อมูลเรียบร้อยแล้ว",
+      pauseSharing: "ระบบจะพักการแชร์เว็บระหว่างดำเนินการและเปิดอีกครั้งเมื่อเสร็จ",
       compAuto: "ตรวจหาเวอร์ชันใหม่อัตโนมัติวันละครั้ง",
       compAutoHint:
         "ตรวจ MariaDB และ Node.js เมื่อเปิดแอป ไม่มีการติดตั้งอัตโนมัติ",
-      compSafe:
-        "ข้อมูลฐานข้อมูลอยู่นอกโฟลเดอร์โปรแกรม จึงไม่ถูกลบเมื่ออัปเดต หากเวอร์ชันใหม่เปิดไม่ขึ้น โปรแกรมจะย้อนกลับไปเวอร์ชันเดิมให้อัตโนมัติ",
+      compSafe: "เก็บสำเนาแยกไว้อีกไดรฟ์ด้วย หากพื้นที่ไม่พอหรือสำรองไม่สำเร็จ ระบบจะยกเลิกการอัปเดต",
       compOpenBackups: "เปิดโฟลเดอร์สำรองข้อมูล",
       compDataVer: "ข้อมูลถูกใช้ล่าสุดโดย MariaDB {v}",
       compCustom:
@@ -290,14 +297,21 @@
         "Crossing series ({from} → {to}): data is backed up first, then system tables are upgraded with mariadb-upgrade. After upgrading you cannot go back to an older series. Continue?",
       compConfirm: "Confirm",
       cancel: "Cancel",
-      compBackup: "Back up data before a cross-series upgrade",
-      compBackupHint:
-        "Copies the data folder (needs as much disk space as your data). Recommended.",
+      compBackup: "MariaDB backup and restore",
+      compBackupHint: "All existing databases are copied and verified with SHA-256 before every version change, including patches.",
+      snapshotTitle: "Choose database snapshot",
+      noSnapshots: "No new update snapshots yet. Older copies and SQL dumps are not listed here.",
+      restoreDb: "Restore",
+      restoreHint: "Restore all databases with the matching version. Current data will be kept as another snapshot.",
+      restoreDownload: "Download version",
+      restoreNeeds: "Download MariaDB {v} before restoring. This does not switch the active version.",
+      restoreAsk: "Restore all databases from {v}? Later changes will be kept in a separate snapshot. Sharing will pause.",
+      restoreOk: "Databases restored.",
+      pauseSharing: "Website sharing will pause during maintenance and resume when finished.",
       compAuto: "Check for updates once a day",
       compAutoHint:
         "Checks MariaDB and Node.js while the app is open. No automatic installation.",
-      compSafe:
-        "Your databases live outside the app folder, so updating never deletes them. If the new version fails to start, the app rolls back to the previous one automatically.",
+      compSafe: "Keep an independent backup on another drive. Failed backups cancel the update.",
       compOpenBackups: "Open backup folder",
       compDataVer: "Data last opened by MariaDB {v}",
       compCustom:

@@ -36,7 +36,6 @@
   let working = false; // กำลังติดตั้ง/ตรวจ
   let confirming = null; // เวอร์ชันที่รอกดยืนยัน
   let showOther = false;
-  let backup = true;
   let status = null; // สถานะจาก main (installing ฯลฯ)
   let checkError = '';
 
@@ -98,6 +97,7 @@
             : T('compConfirmSame', { v: version }),
         ),
       );
+      box.append(el('p', 'hint', T('pauseSharing')));
       const ok = el('button', 'primary', T('compConfirm'));
       ok.type = 'button';
       const no = el('button', '', T('cancel'));
@@ -114,6 +114,57 @@
       r.append(box);
     }
     return r;
+  }
+
+  function restorePicker() {
+    const host = $('comp-recovery');
+    const selected = $('snapshot-select')?.value;
+    host.replaceChildren();
+    if (info.custom || !info.snapshots?.length) {
+      host.append(el('p', 'hint', T('noSnapshots')));
+      return;
+    }
+    const select = el('select');
+    select.id = 'snapshot-select';
+    select.setAttribute('aria-label', T('snapshotTitle'));
+    for (const snapshot of info.snapshots) {
+      const stamp = new Date(snapshot.created).toLocaleString(window.__lang === 'th' ? 'th-TH' : 'en-US');
+      select.add(new Option(stamp + ' · MariaDB ' + snapshot.version, snapshot.id));
+    }
+    if (info.snapshots.some(s => s.id === selected)) select.value = selected;
+    const restore = el('button', 'danger', T('restoreDb'));
+    restore.type = 'button';
+    const hint = el('p', 'hint');
+    const current = () => info.snapshots.find(s => s.id === select.value);
+    select.onchange = () => {
+      const s = current();
+      const installed = info.installed.some(i => i.version === s.version);
+      hint.textContent = installed ? T('restoreHint') : T('restoreNeeds', { v: s.version });
+      restore.textContent = installed ? T('restoreDb') : T('restoreDownload');
+      restore.disabled = working || !!status?.installing;
+    };
+    select.onchange();
+    restore.onclick = async () => {
+      if (working || status?.installing) return;
+      const s = current();
+      if (!info.installed.some(i => i.version === s.version)) {
+        if (confirm(T('restoreNeeds', { v: s.version }) + '\n' + T('pauseSharing'))) await doInstall(s.version, true);
+        return;
+      }
+      if (!confirm(T('restoreAsk', { v: select.selectedOptions[0].text }))) return;
+      working = true;
+      msg(T('compBusy'));
+      draw();
+      try {
+        const result = await window.api.comp.restore(s.id);
+        if (!result.ok) throw Error(result.error);
+        msg(T('restoreOk'), 'ok');
+      } catch (e) { msg(e.message, 'err'); }
+      finally { working = false; await refresh(); }
+    };
+    const line = el('div', 'setting-row');
+    line.append(select, restore);
+    host.append(line, hint);
   }
 
   function draw() {
@@ -133,7 +184,7 @@
     }
     $('comp-check').disabled = working || !info.supported || info.custom;
     $('comp-check').textContent = working && !status?.installing ? T('compChecking') : T('compCheck');
-    setSwitch($('comp-backup-switch'), backup);
+    restorePicker();
     setSwitch($('comp-auto-switch'), info.autoCheck);
 
     const box = $('comp-lists');
@@ -150,7 +201,7 @@
         if (e.active) tags.push(chip(T('compActive'), 'on'));
         if (e.external) tags.push(chip(T('compBundled')));
         if (info.dataVersion === e.version) tags.push(chip(T('compDataTag')));
-        const blocked = info.dataVersion && cmp(seriesOf(info.dataVersion), seriesOf(e.version)) > 0;
+        const blocked = info.dataVersion && cmp(info.dataVersion, e.version) > 0;
         const acts = [];
         if (!e.active) {
           if (blocked) acts.push(el('span', 'hint', T('compBlocked')));
@@ -177,7 +228,7 @@
           repair.type = 'button';
           repair.disabled = working || !!status?.installing || (e.active && !!status?.mariadb?.running);
           repair.onclick = () => {
-            if (confirm(T('compRepairAsk', { v: e.version }))) doInstall(e.version, true);
+            if (confirm(T('compRepairAsk', { v: e.version }) + '\n' + T('pauseSharing'))) doInstall(e.version, true);
           };
           acts.push(repair);
         }
@@ -195,7 +246,7 @@
             !have.has(s.latest) &&
             (s.lts || showOther || (info.active && s.series === seriesOf(info.active))),
         )
-        .filter((s) => !info.dataVersion || cmp(seriesOf(info.dataVersion), s.series) <= 0);
+        .filter((s) => !info.dataVersion || cmp(info.dataVersion, s.latest) <= 0);
       const hiddenCount = remote.filter(
         (s) => !s.lts && !(info.active && s.series === seriesOf(info.active)),
       ).length;
@@ -206,7 +257,7 @@
             (!info.dataVersion || cmp(seriesOf(info.dataVersion), s.series) <= 0),
         )
         .flatMap((s) => s.versions)
-        .filter((v) => !have.has(v) && !rows.some((s) => s.latest === v));
+        .filter((v) => (!info.dataVersion || cmp(v, info.dataVersion) >= 0) && !have.has(v) && !rows.some((s) => s.latest === v));
       if (rows.length || hiddenCount || options.length) {
         const g = el('div', 'sheet-group');
         g.append(el('div', 'group-title', T('compAvailHdr')));
@@ -291,7 +342,7 @@
     $('comp-bar').value = 0;
     $('comp-progress-text').textContent = T('compBusy');
     const r = await window.api.comp
-      .install({ version, backup, repair })
+      .install({ version, repair })
       .catch((e) => ({ ok: false, error: e.message }));
     working = false;
     $('comp-progress').hidden = true;
@@ -322,10 +373,6 @@
   });
 
   $('comp-check').addEventListener('click', () => check(true));
-  $('comp-backup-switch').addEventListener('click', () => {
-    backup = !backup;
-    draw();
-  });
   $('comp-auto-switch').addEventListener('click', async () => {
     info.autoCheck = !info.autoCheck;
     await window.api.comp.setAuto(info.autoCheck);

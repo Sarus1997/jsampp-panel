@@ -191,6 +191,7 @@ const fail = (e) => {
 
 /* ---------- เว็บเซิร์ฟเวอร์ JS ---------- */
 async function startServer(port) {
+  if (maintaining) return { ok: false, error: "Maintenance in progress" };
   if (cleaningStorage)
     return { ok: false, error: "Project cleanup in progress" };
   if (webTransition) return { ok: false, error: "Server is busy" };
@@ -243,6 +244,7 @@ async function startServer(port) {
       log,
       handleAdmin,
       extensions: {
+        manageNode,
         runtimes,
         backup,
         https: h,
@@ -328,6 +330,7 @@ function storageProjects() {
 }
 ipcMain.handle("storage:scan", () => storage.scan(storageProjects()));
 ipcMain.handle("storage:clean", async (_event, keys) => {
+  if (maintaining) throw Error("Maintenance in progress");
   const current = storageProjects();
   cleaningStorage = true;
   try {
@@ -391,7 +394,7 @@ ipcMain.handle("root:choose", async () => {
     defaultPath: settings.root,
   });
   if (r.canceled || !r.filePaths[0]) return state();
-  if (webTransition || cleaningStorage) return state();
+  if (maintaining || webTransition || cleaningStorage) return state();
   try {
     assertWebRoot(r.filePaths[0], settings.dataRoot, installedRoot(), [
       app.getPath("userData"),
@@ -415,7 +418,13 @@ ipcMain.handle("open:browser", () =>
 ipcMain.handle("open:folder", () => shell.openPath(settings.root));
 
 ipcMain.handle("install:run", async () => {
-  if (installing) return { ok: false, error: "กำลังติดตั้งอยู่แล้ว" };
+  if (installing || maintaining) return { ok: false, error: "กำลังติดตั้งอยู่แล้ว" };
+  if (maria.initialized()) {
+    try {
+      const version = maria.readState()?.version || await newInstaller().pickDefaultVersion();
+      return await updateMariaDb({ version });
+    } catch (e) { return fail(e); }
+  }
   installing = true;
   pushStatus();
   const inst = new Installer({
@@ -472,6 +481,7 @@ function compList() {
     update: updateInfo,
     autoCheck: settings.autoCheckUpdates !== false,
     backupsDir: maria.backupsDir,
+    snapshots: recovery.snapshots(maria),
   };
 }
 
@@ -491,106 +501,126 @@ async function checkUpdates(force = false) {
   return remote;
 }
 
-// ติดตั้งเวอร์ชันใหม่เคียงของเดิม → หยุดบริการ → (สำรองข้อมูลถ้าข้ามซีรีส์) → สลับ → เริ่มใหม่ → ถ้าเปิดไม่ขึ้นย้อนกลับให้เอง
-async function updateMariaDb({
-  version,
-  backup: makeBackup = true,
-  repair = false,
-} = {}) {
-  if (installing) return { ok: false, error: "กำลังดำเนินการอยู่แล้ว" };
-  version = String(version || "");
-  if (!VERSION_RE.test(version))
-    return { ok: false, error: "รูปแบบเวอร์ชันไม่ถูกต้อง" };
-  if (maria.starting)
-    return { ok: false, error: "Wait for MariaDB to finish starting" };
-  if (backup?.active)
-    return { ok: false, error: "Database backup in progress" };
-  if (maria.active()?.custom)
-    return {
-      ok: false,
-      error:
-        'คุณตั้ง "mariadbBasedir" เองใน settings.json จึงอัปเดตจากในโปรแกรมไม่ได้',
-    };
-  installing = true;
-  pushStatus();
-  const inst = newInstaller();
-  const prev = maria.active();
-  const wasRunning = maria.running || maria.starting;
-  const step = (pct, text) => send("install", { pct, text });
-  const rollback = () => {
-    const stillThere =
-      prev?.version &&
-      inst.listInstalled().some((e) => e.version === prev.version);
-    if (stillThere) inst.activate(prev.version);
-    else writeManifest(userRuntime(), { mariadb: null }); // ตัวเดิมมากับโปรแกรม: ถอนรายการของผู้ใช้ออกให้กลับไปใช้ตัวนั้น
-  };
+const recovery = require("./lib/db-recovery");
+const { checkNode: checkEngines, duringMaintenance } = require("./lib/maintenance");
+let maintaining = false;
+async function maintenance(task) {
+  if (maintaining || installing || cleaningStorage || webTransition || quitting)
+    throw Error("Another operation is in progress.");
+  maintaining = true;
   try {
-    if (repair) {
-      if (wasRunning && prev?.version === version)
-        throw Error("หยุด MariaDB ก่อนดาวน์โหลดเวอร์ชันที่ใช้อยู่ใหม่");
-      await inst.install(version, 0, 100, { force: true });
-      if (prev?.version === version) inst.activate(version);
-      return { ok: true };
-    }
-    const blocked = maria.downgradeBlocked(version);
-    if (blocked)
-      throw new Error(
-        `ฐานข้อมูลถูกอัปเกรดเป็น MariaDB ${blocked} แล้ว ย้อนกลับไปซีรีส์ที่เก่ากว่า (${version}) ไม่ได้ เพราะข้อมูลอาจเสียหาย`,
-      );
-    const bundled = findMariadb(runtimeDirs().slice(1));
-    const useBundled =
-      bundled?.version === version &&
-      !inst.listInstalled().some((e) => e.version === version);
-    if (!useBundled) await inst.install(version, 0, 80);
-    if (backup?.active) throw Error("Database backup in progress");
-    if (wasRunning) {
-      step(84, "กำลังหยุด MariaDB อย่างสุภาพ");
-      await maria.stop();
-      if (maria.proc) throw Error("MariaDB ยังไม่หยุด จึงยกเลิกการสลับรุ่น");
-    }
-    const st = maria.readState();
-    if (
-      makeBackup &&
-      maria.initialized() &&
-      (!st?.version || seriesOf(st.version) !== seriesOf(version))
-    ) {
-      step(88, "กำลังสำรองข้อมูลก่อนอัปเกรดข้ามซีรีส์");
-      await maria.backupData(`before-${version}`);
-    }
-    if (useBundled) writeManifest(userRuntime(), { mariadb: null });
-    else inst.activate(version);
-    if (wasRunning) {
-      step(94, `กำลังเริ่ม MariaDB ${version}`);
-      try {
-        await maria.start();
-      } catch (e) {
-        log(
-          "error",
-          `เริ่ม MariaDB ${version} ไม่สำเร็จ — ย้อนกลับไปเวอร์ชันเดิม`,
-        );
-        rollback();
-        try {
-          await maria.start();
-          log("warn", `ย้อนกลับไปใช้ MariaDB ${prev?.version || "เดิม"} แล้ว`);
-        } catch { }
-        throw new Error(
-          `เริ่ม MariaDB ${version} ไม่สำเร็จ จึงย้อนกลับเวอร์ชันเดิมให้แล้ว\n${e.message}`,
-        );
-      }
-    }
-    step(100, `ใช้ MariaDB ${version} แล้ว`);
-    log(
-      "info",
-      `อัปเดต MariaDB เป็น ${version} เรียบร้อย — ข้อมูลฐานข้อมูลเดิมยังอยู่ครบ`,
-    );
-    updateInfo = null;
-    return { ok: true };
-  } catch (e) {
-    return fail(e);
+    return await duringMaintenance(projects, task);
   } finally {
-    installing = false;
-    pushStatus();
+    maintaining = false;
   }
+}
+
+async function manageNode(action, version) {
+  return maintenance(async () => {
+    await checkEngines(projects || storageProjects(), runtimes, action, version);
+    await runtimes.manage(action, version);
+  });
+}
+
+async function checkDatabaseRuntime(version, needsUpgrade) {
+  const downloaded = newInstaller().listInstalled().find(e => e.version === version);
+  const bundled = findMariadb(runtimeDirs().slice(1));
+  const base = downloaded ? path.join(userRuntime(), downloaded.dir) :
+    bundled?.version === version ? bundled.base : null;
+  if (!base) throw Error("MariaDB runtime not found: " + version);
+  await maria.verifyRuntime(base, version, needsUpgrade);
+}
+
+function activateDatabase(version) {
+  const installer = newInstaller();
+  if (installer.listInstalled().some(e => e.version === version)) installer.activate(version);
+  else if (findMariadb(runtimeDirs().slice(1))?.version === version)
+    writeManifest(userRuntime(), { mariadb: null });
+  else throw Error("MariaDB " + version + " is not installed.");
+  if (maria.version() !== version || !maria.installed()) throw Error("MariaDB runtime unavailable: " + version);
+}
+
+async function updateMariaDb({ version, repair = false, restoreId } = {}) {
+  try {
+    if (maria.starting || backup?.active || maria.active()?.custom)
+      throw Error("MariaDB is busy or uses a custom installation.");
+    if (restoreId !== undefined) {
+      const meta = recovery.manifest(maria, restoreId);
+      version = meta.version;
+      if (!compList().installed.some(e => e.version === version))
+        throw Error("Install MariaDB " + version + " before restoring.");
+    }
+    if (typeof version !== "string" || !VERSION_RE.test(version)) throw Error("Invalid MariaDB version");
+    const dataVersion = maria.readState()?.version || (maria.initialized() ? maria.version() : null);
+    if (!repair && !restoreId && dataVersion && cmp(dataVersion, version) > 0)
+      throw Error("Use a matching backup to restore an older MariaDB version.");
+    if (repair && maria.running && version === maria.version()) throw Error("Stop MariaDB before repairing it.");
+    return await maintenance(async () => {
+      installing = true;
+      maria.maintenance = true;
+      const active = maria.version();
+      const running = maria.running;
+      let saved, switched = false;
+      const progress = (pct, text) => send("install", { pct, text });
+      try {
+        pushStatus();
+        const inst = newInstaller();
+        if (repair && active !== version) {
+          await inst.install(version, 0, 100, { force: true });
+          return { ok: true };
+        }
+        if (!repair && !restoreId && !compList().installed.some(e => e.version === version))
+          await inst.install(version, 0, 75);
+        if (!repair) await checkDatabaseRuntime(version, !!(!restoreId && dataVersion && dataVersion !== version));
+        if (backup?.active) throw Error("Database backup in progress");
+        if (running) {
+          progress(76, "Stopping MariaDB…");
+          await maria.stop({ gracefulOnly: true });
+        }
+        if (maria.proc) throw Error("MariaDB is not stopped.");
+        if (restoreId) {
+          progress(82, "Verifying and restoring MariaDB…");
+          await recovery.restore(maria, restoreId, activateDatabase, { restart: running });
+          clearSessions();
+        } else {
+          progress(80, "Copying and verifying MariaDB data…");
+          saved = await recovery.snapshot(maria, "before-" + version);
+          if (saved) log("info", "MariaDB snapshot: " + saved.id);
+          if (repair) await inst.install(version, 84, 94, { force: true });
+          switched = true;
+          activateDatabase(version);
+          if (saved && saved.version !== version && !maria.bins().upgrade)
+            throw Error("mariadb-upgrade is missing");
+          if (saved && !maria.readState()?.version) maria.writeState({ version: saved.version });
+        }
+        if (running && !restoreId) {
+          progress(95, "Starting MariaDB…");
+          await maria.start();
+        }
+        updateInfo = null;
+        log("info", "MariaDB " + version + (restoreId ? " restored" : " selected"));
+        return { ok: true };
+      } catch (error) {
+        try {
+          if (maria.proc && !maria.running) await maria.waitExit(maria.proc, 10000);
+          if (switched && !maria.proc) {
+            if (saved) await recovery.restore(maria, saved.id, activateDatabase, { recovery: true });
+            else if (active) activateDatabase(active);
+          }
+          if (running && !maria.proc) await maria.start();
+        } catch (rollback) {
+          projects?.website.close();
+          throw Error(error.message + " / Recovery failed: " + rollback.message);
+        }
+        if (running && !maria.running) projects?.website.close();
+        throw error;
+      } finally {
+        installing = false;
+        maria.maintenance = false;
+        pushStatus();
+      }
+    });
+  } catch (e) { return fail(e); }
 }
 
 /* ตรวจความปลอดภัยเบื้องต้น (แสดงในหน้าตั้งค่า) */
@@ -626,7 +656,7 @@ async function checkNode(force) {
 ipcMain.handle("node:status", () => runtimes.status());
 ipcMain.handle("node:check", (_e, force) => checkNode(!!force));
 ipcMain.handle("node:manage", async (_e, action, version) => {
-  await runtimes.manage(action, version);
+  await manageNode(action, version);
   return runtimes.status();
 });
 
@@ -645,7 +675,8 @@ ipcMain.handle("comp:check", async (_e, force) => {
     };
   }
 });
-ipcMain.handle("comp:install", (_e, opts) => updateMariaDb(opts));
+ipcMain.handle("comp:install", (_e, { version, repair }) => updateMariaDb({ version, repair }));
+ipcMain.handle("comp:restore", (_e, id) => updateMariaDb({ restoreId: id }));
 ipcMain.handle("comp:remove", (_e, version) => {
   if (installing) return { ok: false, error: "Installation running" };
   try {
@@ -799,6 +830,12 @@ function createWindow() {
     });
   }
   win = new BrowserWindow(opts);
+  win.on("close", event => {
+    if (maintaining) {
+      event.preventDefault();
+      log("warn", "Please wait for maintenance to finish before closing JSAMPP.");
+    }
+  });
   win.once("ready-to-show", () => win.show());
   win.loadFile(path.join(__dirname, "renderer", "index.html"));
 }
@@ -1026,6 +1063,7 @@ app.whenReady().then(() => {
 app.on("before-quit", (e) => {
   if (quitting) return;
   e.preventDefault();
+  if (maintaining) { log("warn", "Finish maintenance before quitting."); return; }
   quitting = true;
   Promise.allSettled([
     stopServer(),

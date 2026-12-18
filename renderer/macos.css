@@ -603,3 +603,7 @@ html[data-vibrancy="1"][data-skin="macos"] .group-card {
 .about-details p { margin: 10px 0 0; line-height: 1.55; color: var(--muted); }
 .about-details h3 + p { margin-top: 2px; font-size: 12px; }
 .about-details strong { color: var(--ink); }
+
+#comp-recovery { padding: 0 14px 12px; }
+#comp-recovery .setting-row { padding-inline: 0; flex-wrap: wrap; gap: 8px; }
+#snapshot-select { min-width: 0; max-width: 100%; flex: 1 1 220px; }
