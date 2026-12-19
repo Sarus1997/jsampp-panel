@@ -340,8 +340,8 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
       if (!cfg.proxy) return socket.destroy();
       const t = new URL(cfg.proxy);
       if (!['http:', 'https:'].includes(t.protocol) || adminUrl && Number(t.port || (t.protocol === 'https:' ? 443 : 80)) === Number(new URL(adminUrl).port)) return socket.destroy();
-      const port = Number(t.port) || (t.protocol === 'https:' ? 443 : 80);
-      const up = t.protocol === 'https:' ? tls.connect({ host: t.hostname, port, servername: t.hostname }) : net.connect(port, t.hostname);
+      const upstreamPort = Number(t.port) || (t.protocol === 'https:' ? 443 : 80);
+      const up = t.protocol === 'https:' ? tls.connect({ host: t.hostname, port: upstreamPort, servername: t.hostname }) : net.connect(upstreamPort, t.hostname);
       let headText = `${req.method} ${upstreamPath(req.url, cfg.keepPrefix ? '' : prefix, t)} HTTP/1.1\r\n`;
       for (let i = 0; i < req.rawHeaders.length; i += 2) {
         if (req.rawHeaders[i].toLowerCase() === 'cookie') continue;
