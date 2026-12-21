@@ -10,7 +10,7 @@
 
 > **v2.5.3 Distribution:** ดู [คู่มือ Packaging และ GitHub Releases](RELEASE-2.5.th.md) สำหรับคำสั่ง build ใหม่, online installer, ข้อมูลผู้ใช้ และข้อจำกัดก่อนเผยแพร่
 
-# JSAMPP — JavaScript web server + MariaDB + DB Admin (XAMPP style)
+# JSAMPP — JavaScript web server + MariaDB + DB Admin
 
 **English** | [ภาษาไทย](README.th.md) | [2.3.0 upgrade and Project Portal guide (ไทย)](UPGRADE-2.3.th.md)
 
@@ -90,7 +90,7 @@ The web server and MariaDB listen on localhost only, and requests with a non-loc
 
 ## Troubleshooting
 - **Electron failed to install correctly:** delete `node_modules/electron`, then run `npm install electron --foreground-scripts`.
-- **Port 3306 in use** (XAMPP, MySQL): change the MariaDB port in the app.
+- **Port 3306 in use** (MySQL): change the MariaDB port in the app.
 - **DB Admin cannot connect:** start MariaDB first, then retry.
 
 ## Themes
