@@ -5,7 +5,7 @@ import { api, authStatus } from './core/api.js';
 import { navHooks, tabsFor } from './core/nav.js';
 import { renderTopbar } from './components/topbar.js';
 import { renderSide } from './components/sidebar.js';
-import { renderLoginView } from './components/auth.js';
+import { renderLoginView, showAuthChange, clearAuthChange } from './components/auth.js';
 import { views } from './views/index.js';
 
 const TAB_ICONS = {"browse": "table", "structure": "col", "sql": "sql", "t_search": "search", "insert": "plus", "export": "up", "s_export": "up", "import": "down", "s_import": "down", "t_priv": "key", "users": "key", "ops": "gear", "s_settings": "gear", "t_track": "view", "t_trig": "bolt", "databases": "db", "status": "chart", "monitor": "chart", "s_replication": "refresh", "s_variables": "sql", "s_charsets": "globe", "s_engines": "server", "s_plugins": "bolt", "process": "server", "server": "server", "tables": "table", "search": "search"};
@@ -67,6 +67,8 @@ export function renderMain() {
 
 export async function route() {
   const seq = ++routeSeq;
+  const app = $('.app');
+  clearAuthChange();
   routing = true;
   clearInterval(S.timer); S.timer = null;
   const main = $('#main');
@@ -82,8 +84,6 @@ export async function route() {
       showLoginScreen();
       return;
     }
-    document.querySelector('.app')?.classList.remove('is-login');
-
     const h = parseHash();
     const dbs = await api('databases');
     if (seq !== routeSeq) return;
@@ -120,9 +120,12 @@ export async function route() {
     if (!tabsFor().some((x) => x[0] === S.tab)) S.tab = tabsFor()[0][0];
 
     routing = false;
+    const entering = app.classList.contains('is-login');
+    app.classList.remove('is-login');
     renderSide();
     renderTopbar();
     renderMain();
+    if (entering) showAuthChange('in');
   } catch (e) {
     if (seq !== routeSeq) return;
     routing = false;
@@ -130,6 +133,7 @@ export async function route() {
       showLoginScreen();
       return;
     }
+    app.classList.remove('is-login');
     main.inert = false; main.setAttribute('aria-busy','false');
     renderTopbar();
     $('#side').replaceChildren(

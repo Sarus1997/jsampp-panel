@@ -5,7 +5,7 @@ import { $, el, icon, toast, dialog } from '../core/dom.js';
 import { goTab, renderMain, renderSide, route } from '../core/nav.js';
 import { authLogout } from '../core/api.js';
 import { openCommandPalette } from './command-palette.js';
-import { openChangePasswordModal } from './auth.js';
+import { openChangePasswordModal, setAuthBusy, showAuthChange } from './auth.js';
 
 export function renderTopbar() {
   const theme = effectiveTheme();
@@ -69,14 +69,21 @@ export function renderTopbar() {
       onclick: () => openChangePasswordModal(() => renderTopbar()),
     }, icon('key', 13), ' ', t('account')) : null,
     authed ? el('button', {
-      class: 'sm',
+      class: 'sm logout-btn',
       title: t('logout'),
-      onclick: async () => {
-        try { await authLogout(); } catch (e) { toast(e.message, true); return; }
+      onclick: async (event) => {
+        const button = event.currentTarget;
+        if (button.disabled) return;
+        setAuthBusy(button, true, 'signing_out');
+        try { await authLogout(); } catch (e) {
+          setAuthBusy(button, false, 'logout');
+          toast(e.message, true);
+          return;
+        }
         S.auth = { checked: true, authenticated: false, username: S.auth.username, isDefault: S.auth.isDefault };
         S.dbs = []; S.tables = []; S.schema = null;
-        toast(t('logged_out'));
-        route();
+        await route();
+        showAuthChange('out');
       },
     }, icon('logout', 13), ' ', t('logout')) : null,
   ].filter(Boolean);

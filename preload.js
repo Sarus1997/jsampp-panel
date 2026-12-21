@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('api', {
   platform: process.platform,
   win: { minimize: call('win:minimize'), maximize: call('win:maximize'), close: call('win:close') },
   getState: call('state:get'),
+  services: { get: call('services:get'), set: call('services:set'), logs: call('services:logs') },
   storage: { scan: call('storage:scan'), clean: call('storage:clean') },
   startWeb: call('server:start'), stopWeb: call('server:stop'),
   chooseFolder: call('root:choose'), openBrowser: call('open:browser'), openFolder: call('open:folder'),

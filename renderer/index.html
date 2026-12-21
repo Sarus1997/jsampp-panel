@@ -227,6 +227,62 @@
         <button id="settings-close" class="pill-btn" type="button" data-close-sheet data-i18n="done">เสร็จสิ้น</button>
       </header>
 
+      <section class="sheet-group" aria-labelledby="services-title">
+        <div class="setting-row">
+          <strong id="services-title" data-i18n="serviceTitle"></strong>
+          <button type="button" id="service-folder" class="pill-btn" data-i18n="serviceFolder"></button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong id="service-login" data-i18n="service_login"></strong>
+            <p class="hint" data-i18n="service_login_hint"></p>
+          </div>
+          <button type="button" class="switch" role="switch" aria-checked="false" disabled
+            aria-labelledby="service-login" data-service-option="login"><i></i></button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong id="service-web" data-i18n="service_web"></strong>
+            <p class="hint" data-i18n="service_web_hint"></p>
+          </div>
+          <button type="button" class="switch" role="switch" aria-checked="false" disabled
+            aria-labelledby="service-web" data-service-option="web"><i></i></button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong id="service-database" data-i18n="service_database"></strong>
+            <p class="hint" data-i18n="service_database_hint"></p>
+          </div>
+          <button type="button" class="switch" role="switch" aria-checked="false" disabled
+            aria-labelledby="service-database" data-service-option="database"><i></i></button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong id="service-tray" data-i18n="service_tray"></strong>
+            <p class="hint" data-i18n="service_tray_hint"></p>
+          </div>
+          <button type="button" class="switch" role="switch" aria-checked="false" disabled
+            aria-labelledby="service-tray" data-service-option="tray"><i></i></button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong id="service-preventSleep" data-i18n="service_preventSleep"></strong>
+            <p class="hint" data-i18n="service_preventSleep_hint"></p>
+          </div>
+          <button type="button" class="switch" role="switch" aria-checked="false" disabled
+            aria-labelledby="service-preventSleep" data-service-option="preventSleep"><i></i></button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong id="service-logs" data-i18n="service_logs"></strong>
+            <p class="hint" data-i18n="service_logs_hint"></p>
+          </div>
+          <button type="button" class="switch" role="switch" aria-checked="false" disabled
+            aria-labelledby="service-logs" data-service-option="logs"><i></i></button>
+        </div>
+        <p id="service-feedback" class="hint" role="status"></p>
+      </section>
+
       <div class="sheet-group skin-group">
         <div class="setting-row skin-head">
           <div>
@@ -424,6 +480,7 @@
   <script src="updates.js"></script>
   <script src="release.js"></script>
   <script src="renderer.js"></script>
+  <script src="services.js"></script>
 </body>
 
 </html>

@@ -38,7 +38,7 @@ const server=http.createServer(async(req,res)=>{
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
  try {
-  const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'dark'});
+  const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'dark',reducedMotion:'no-preference'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:'+server.address().port+'/jsadmin/');
   await page.locator('.login-card').waitFor();
@@ -65,9 +65,33 @@ const server=http.createServer(async(req,res)=>{
   await page.locator('dialog').getByRole('button',{name:'Close',exact:true}).count() ? await page.locator('dialog').getByRole('button',{name:'Close',exact:true}).click() : await page.locator('dialog').locator('.bar button').last().click();
   await page.locator('dialog').waitFor({state:'detached'});
   if(process.env.STUDIO_SCREENSHOT) await page.screenshot({path:process.env.STUDIO_SCREENSHOT+'-login.png'});
+  await page.evaluate(()=>{
+    window.authAnimations=[];
+    document.addEventListener('animationstart',e=>window.authAnimations.push(e.animationName));
+  });
   await page.locator('input[type=password]').fill('fixture');
   await page.locator('.login-btn').click();
   await page.locator('.kpi-grid').waitFor();
+  const motion = selector => page.locator(selector).evaluate(e=>getComputedStyle(e).animationName);
+  await page.waitForFunction(()=>['auth-main','auth-side','auth-draw','auth-orbit','auth-ripple','auth-glint']
+    .every(n=>window.authAnimations.includes(n)));
+  const result = page.locator('.auth-result');
+  await page.locator('.auth-in .auth-check').waitFor();
+  const card = await page.locator('.auth-card').boundingBox();
+  assert.ok(Math.abs(card.x + card.width / 2 - 720) < 2);
+  await result.waitFor({state:'detached'});
+  await page.locator('.logout-btn').click();
+  await page.locator('.login-card').waitFor();
+  await page.waitForFunction(()=>['auth-return','auth-lock'].every(n=>window.authAnimations.includes(n)));
+  await page.locator('.auth-out .auth-card').click();
+  await result.waitFor({state:'detached'});
+  assert.equal(await page.locator('#side').evaluate(e=>e.childElementCount),0);
+  assert.equal(await page.locator('input[type=password]').inputValue(),'');
+  await page.locator('input[type=password]').fill('fixture');
+  await page.locator('.login-btn').click();
+  await page.locator('.kpi-grid').waitFor();
+  await page.keyboard.press('Escape');
+  await result.waitFor({state:'detached'});
   if(process.env.STUDIO_SCREENSHOT) await page.screenshot({path:process.env.STUDIO_SCREENSHOT+'-light.png'});
   assert.equal(await page.locator('tbody tr').first().evaluate(e=>getComputedStyle(e).animationName),'none');
   await page.evaluate(()=>{location.hash='#/alpha';});
@@ -93,7 +117,15 @@ const server=http.createServer(async(req,res)=>{
   assert.equal(await page.locator('.app').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),1);
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await page.locator('.panel').evaluate(e=>getComputedStyle(e).animationName),'none');
+  await page.locator('.logout-btn').click();
+  await page.locator('.login-card').waitFor();
+  assert.equal(await motion('.login-card'),'none');
+  assert.equal(await motion('.auth-shackle'),'none');
+  await page.locator('input[type=password]').fill('fixture');
+  await page.locator('.login-btn').click();
+  await page.locator('.kpi-grid').waitFor();
+  assert.equal(await motion('#main'),'none');
   assert.deepEqual(errors,[]);
-  console.log('DB Studio Chromium UI smoke PASS: light/dark/system, persistence, appearance, motion, login, navigation race, SQL duplicate guard, retry, narrow layout, no page errors.');
+  console.log('DB Studio Chromium UI smoke PASS: light/dark/system, persistence, appearance, motion, sign-in/out, navigation race, SQL duplicate guard, retry, narrow layout, no page errors.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

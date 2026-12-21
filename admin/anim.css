@@ -12,6 +12,135 @@ dialog.dlg.closing { animation: studio-out 140ms ease-in both; }
 dialog.dlg.closing::backdrop { animation: studio-fade-out 140ms ease-in both; }
 .toast { animation: studio-rise 180ms var(--studio-ease), studio-fade-out 180ms ease 2420ms forwards; }
 .toast.err { animation: studio-rise 180ms var(--studio-ease), studio-fade-out 180ms ease 6820ms forwards; }
+
+/* Keep the current form visible while the server checks the session. */
+:is(.login-btn,.logout-btn)[aria-busy="true"] { cursor:progress; opacity:.85; }
+:is(.login-btn,.logout-btn)[aria-busy="true"] svg { display:none; }
+:is(.login-btn,.logout-btn)[aria-busy="true"]::before {
+  content:""; display:inline-block; width:11px; height:11px; vertical-align:-2px;
+  border:1.8px solid currentColor; border-right-color:transparent; border-radius:50%;
+  animation:auth-spin .7s linear infinite;
+}
+
+/* The shell stays mounted across ordinary navigation, so only animate an auth change. */
+.app[data-auth-motion="in"] #side { animation:auth-side 360ms var(--studio-ease) backwards; }
+.app[data-auth-motion="in"] #topbar { animation:auth-bar 320ms var(--studio-ease) 45ms backwards; }
+.app[data-auth-motion="in"] #main { animation:auth-main 390ms var(--studio-ease) 80ms backwards; }
+.app[data-auth-motion="out"] .login-wrap { animation:auth-return 440ms var(--studio-ease) backwards; }
+.app[data-auth-motion="out"] .login-head .brand-logo { animation:auth-pop 440ms var(--studio-ease) 80ms backwards; }
+.app[data-auth-motion="out"] .login-form { animation:auth-main 360ms var(--studio-ease) 120ms backwards; }
+
+.auth-result {
+  --glow:#27dfbd; --edge:#099c89; --deep:#027469;
+  --sweep:850ms cubic-bezier(.45,0,.18,1) 165ms;
+  --flow:cubic-bezier(.22,.8,.26,1);
+  position:fixed; inset:0; z-index:1500; display:grid; place-items:center;
+  background:rgb(8 16 36 / 38%); backdrop-filter:blur(10px) saturate(.75);
+  user-select:none; cursor:pointer;
+  animation:auth-veil 2200ms both;
+}
+.auth-out { --glow:#73baff; --edge:#4675ef; --deep:#4a43c9; }
+.auth-card {
+  position:relative; display:grid; justify-items:center; text-align:center;
+  width:min(332px,calc(100vw - 32px)); padding:40px 12px 32px; box-sizing:border-box;
+  border:1px solid color-mix(in srgb,var(--glow) 25%,var(--line)); border-radius:32px;
+  background:radial-gradient(ellipse 80% 65% at 50% 12%,color-mix(in srgb,var(--glow) 17%,transparent),transparent),var(--panel);
+  box-shadow:0 24px 80px #030a2140,0 6px 16px #030a211a,inset 0 1px 0 #ffffff29;
+  animation:auth-card 2200ms both;
+}
+.auth-card strong { font-size:clamp(20px,6vw,25px); line-height:1.45; margin:24px 0 4px; color:var(--ink);
+  animation:auth-main 550ms var(--flow) 275ms backwards; }
+.auth-brand { color:var(--muted); font-size:13px; font-weight:550; letter-spacing:.04em;
+  animation:auth-main 540ms var(--flow) 370ms backwards; }
+.auth-emblem { position:relative; width:140px; height:140px; display:grid; place-items:center; }
+.auth-ring { width:100%; height:100%; position:absolute; inset:0; color:var(--edge); transform:rotate(-90deg); }
+html[data-theme="dark"] .auth-ring { color:var(--glow); }
+.auth-trace { stroke-dasharray:1; animation:auth-draw var(--sweep) backwards; }
+/* Follow the tip of the SVG stroke on the same 64 / 70 radius. */
+.auth-orbit { position:absolute; inset:0; animation:auth-orbit var(--sweep) both; }
+.auth-orbit::after {
+  content:""; position:absolute; top:4.286%; left:50%; width:7px; height:7px;
+  transform:translate(-50%,-50%); border-radius:50%; background:white;
+  box-shadow:0 0 0 2px var(--glow),0 0 12px 4px var(--glow);
+}
+.auth-emblem::before, .auth-emblem::after {
+  content:""; position:absolute; inset:5%; border:1px solid var(--glow); border-radius:50%;
+  opacity:0; animation:auth-ripple 960ms var(--flow) 740ms;
+}
+.auth-emblem::after { animation-delay:900ms; }
+.auth-symbol {
+  position:relative; overflow:hidden; display:grid; place-items:center; width:104px; height:104px; border-radius:50%; color:white;
+  background:linear-gradient(155deg,var(--glow),var(--edge) 59%,var(--deep));
+  box-shadow:inset 0 2px 3px #ffffff78,inset 0 -3px 6px #1614481c,
+    0 10px 27px color-mix(in srgb,var(--edge) 36%,transparent);
+  animation:auth-pop 610ms var(--flow) 95ms backwards;
+}
+.auth-symbol::before {
+  content:""; position:absolute; inset:-25% 0; opacity:0;
+  background:linear-gradient(90deg,transparent,#fff5,transparent);
+  animation:auth-glint 830ms ease-in-out 765ms;
+}
+.auth-symbol svg { filter:drop-shadow(0 2px 2px #17224730); }
+.auth-check { stroke-dasharray:1; animation:auth-draw 440ms cubic-bezier(.44,0,.24,1) 340ms backwards; }
+.auth-shackle { animation:auth-lock 485ms ease-in-out 265ms backwards; }
+.auth-spark { position:absolute; width:14px; height:14px; background:var(--glow); opacity:.9;
+  clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);
+  animation:auth-twinkle 1020ms ease-in-out 505ms both; }
+.auth-spark:nth-of-type(1) { top:11%; left:-9%; --drift:-12px; }
+.auth-spark:nth-of-type(2) { top:3%; right:-8%; width:21px; height:21px; animation-delay:620ms; --drift:10px; }
+.auth-spark:nth-of-type(3) { bottom:11%; left:-16%; width:20px; height:20px; animation-delay:690ms; --drift:-14px; }
+.auth-spark:nth-of-type(4) { bottom:20%; right:-17%; animation-delay:560ms; --drift:12px; }
+@media(max-height:360px) {
+  .auth-card { padding-block:12px; }
+  .auth-emblem { width:96px; height:96px; }
+  .auth-symbol { width:76px; height:76px; }
+  .auth-card strong { margin-top:8px; }
+}
+@keyframes auth-veil {
+  0% { opacity:0; animation-timing-function:ease-out }
+  12%,79% { opacity:1; animation-timing-function:ease-in-out }
+  100% { opacity:0 }
+}
+@keyframes auth-card {
+  0% { opacity:0; transform:translateY(24px) scale(.9); animation-timing-function:var(--flow) }
+  25%,75% { opacity:1; transform:none; animation-timing-function:cubic-bezier(.45,0,.5,1) }
+  96%,100% { opacity:0; transform:translateY(-12px) scale(.97) }
+}
+@keyframes auth-orbit {
+  from { opacity:0; transform:rotate(0) }
+  8%,94% { opacity:1 }
+  to { opacity:0; transform:rotate(1turn) }
+}
+@keyframes auth-ripple {
+  from { opacity:0; transform:scale(.87) }
+  22% { opacity:.45 }
+  to { opacity:0; transform:scale(1.39) }
+}
+@keyframes auth-glint {
+  from { opacity:0; transform:translateX(-115%) skewX(-24deg) }
+  45% { opacity:.9 }
+  to { opacity:0; transform:translateX(115%) skewX(-24deg) }
+}
+@keyframes auth-twinkle {
+  from { opacity:0; transform:translate(calc(-1 * var(--drift)),10px) scale(0) rotate(-35deg) }
+  42% { opacity:1; transform:scale(1.05) }
+  to { opacity:0; transform:translate(var(--drift),-14px) scale(.35) rotate(35deg) }
+}
+@keyframes auth-spin { to { transform:rotate(1turn) } }
+@keyframes auth-side { from { opacity:0; transform:translateX(-18px) } }
+@keyframes auth-bar { from { opacity:0; transform:translateY(-9px) } }
+@keyframes auth-main { from { opacity:0; transform:translateY(14px) } }
+@keyframes auth-return { from { opacity:0; transform:translateY(14px) scale(.955) } }
+@keyframes auth-pop {
+  from { opacity:0; transform:scale(.72) }
+  67% { transform:scale(1.025) }
+}
+@keyframes auth-draw { from { stroke-dashoffset:1 } }
+@keyframes auth-lock {
+  from,24% { transform:translateY(-9px) }
+  70% { transform:translateY(1.25px) }
+}
+
 @keyframes studio-fade { from { opacity:0 } }
 @keyframes studio-fade-out { to { opacity:0 } }
 @keyframes studio-rise { from { opacity:0; transform:translateY(5px) } to { opacity:1; transform:none } }
@@ -20,6 +149,8 @@ dialog.dlg.closing::backdrop { animation: studio-fade-out 140ms ease-in both; }
 html[data-motion="calm"] *,html[data-motion="calm"] *::before,html[data-motion="calm"] *::after,
 html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after { animation:none !important; }
 html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after { transition:none !important; scroll-behavior:auto !important; }
+html:not([data-motion="full"]) .auth-orbit { display:none; }
 @media(prefers-reduced-motion:reduce) {
+  .auth-orbit { display:none; }
   *,*::before,*::after { animation:none !important;transition:none !important;scroll-behavior:auto !important; }
 }

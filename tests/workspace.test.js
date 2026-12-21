@@ -207,7 +207,7 @@ test("project supervisor, routing, portal authentication and filesystem protecti
       assert.throws(() => m.save("split", split.config), /Stop/);
     },
   );
-  await t.test("single-site sharing is opt-in, isolated and reversible", async () => {
+  await t.test("multi-site sharing is opt-in, isolated and reversible", async () => {
     const sharePort = await port();
     const request = (verb, id, overrides = {}) => fetch(`http://127.0.0.1:${ap}/portal/api/${verb}`, {
       method: "POST",
@@ -224,14 +224,40 @@ test("project supervisor, routing, portal authentication and filesystem protecti
     for (const url of ["/jsadmin/", "/portal/api/projects", "/.env", "/split/", "/jsampp-project.json"]) {
       assert.equal((await req(sharePort, url)).status, 404);
     }
-    assert.equal((await request("unshare", "static")).status, 200);
+    const splitPort = await port();
+    assert.equal((await request("share", "static", {port:splitPort})).status, 400);
+    assert.equal((await request("share", "split", {port:splitPort})).status, 200);
+    assert.equal(await (await req(splitPort, "/")).text(), "frontend /");
+    assert.equal(await (await req(splitPort, "/api/list?q=1")).text(), "backend /api/list?q=1");
+    assert.equal((await req(splitPort, "/jsadmin/")).status, 404);
+    assert.equal((await req(splitPort, "/portal/")).status, 404);
+    const session = m.website.status("static").session;
+    const sessions = m.website.list().map(site => site.session);
+    assert.equal(new Set(sessions).size, 2);
+    const group = (action, overrides = {}) => request("sharing-group", undefined, {action, sessions, ...overrides});
+    assert.equal((await request("share-pause", "static", {session:"stale", suspended:true})).status, 400);
+    assert.equal((await group("pause", {confirm:false})).status, 400);
+    assert.equal((await group("close", {sessions:[session,session]})).status, 400);
+    assert.equal((await request("share-pause", "static", {session, suspended:true})).status, 200);
+    assert.equal((await req(sharePort, "/")).status, 503);
+    assert.equal((await req(splitPort, "/")).status, 200);
+    assert.equal((await group("pause")).status, 200);
+    assert.equal((await req(splitPort, "/api/list")).status, 503);
+    assert.equal((await group("resume")).status, 200);
+    assert.equal((await req(sharePort, "/")).status, 503);
+    assert.equal((await req(splitPort, "/")).status, 200);
+    assert.equal((await request("share-pause", "static", {session, suspended:false})).status, 200);
+    assert.equal(await (await req(sharePort, "/")).text(), "static page");
+    assert.equal((await request("unshare", "static", {session})).status, 200);
     await assert.rejects(req(sharePort, "/"));
-    assert.equal((await request("share", "split")).status, 200);
-    assert.equal(await (await req(sharePort, "/")).text(), "frontend /");
-    assert.equal(await (await req(sharePort, "/api/list?q=1")).text(), "backend /api/list?q=1");
-    assert.equal((await req(sharePort, "/jsadmin/")).status, 404);
-    assert.equal((await req(sharePort, "/portal/")).status, 404);
+    assert.equal((await req(splitPort, "/")).status, 200);
+    assert.equal((await request("share", "static")).status, 200);
+    assert.equal((await request("unshare", "static", {session})).status, 400);
+    assert.equal((await group("close")).status, 400);
     await m.stop("split");
+    await assert.rejects(req(splitPort, "/"));
+    assert.equal(await (await req(sharePort, "/")).text(), "static page");
+    assert.equal((await group("close", {sessions:[m.website.status("static").session]})).status, 200);
     assert.equal(m.website.status(), null);
     await assert.rejects(req(sharePort, "/"));
   });

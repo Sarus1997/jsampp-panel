@@ -40,6 +40,7 @@ if (smokeRoot) {
 }
 const { createJsServer } = require("./server-core");
 const { Projects } = require("./lib/projects");
+const { PanelServices } = require("./lib/panel-services");
 const { ProjectStorage } = require("./lib/project-storage");
 const storage = new ProjectStorage();
 let cleaningStorage = false;
@@ -82,6 +83,7 @@ let maria = null,
   backup = null,
   localHttps = null;
 let webSince = null;
+let panelServices;
 let updateInfo = null; // { version, series } เมื่อมีเวอร์ชันใหม่ในซีรีส์เดียวกับที่ใช้อยู่
 
 const settings = {
@@ -150,6 +152,7 @@ function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 function log(level, msg) {
+  panelServices?.log(level, msg);
   send("log", {
     time: new Date().toLocaleTimeString("th-TH", { hour12: false }),
     level,
@@ -183,7 +186,10 @@ function state() {
     nodeUpdate: runtimes?.currentUpdate() || null,
   };
 }
-const pushStatus = () => send("status", state());
+function pushStatus() {
+  panelServices?.power(!quitting && (!!server || maria?.running || maria?.starting));
+  send("status", state());
+}
 const fail = (e) => {
   log("error", e.message);
   return { ok: false, error: e.message };
@@ -213,7 +219,11 @@ async function startServer(port) {
   clearSessions();
   try {
     pushStatus();
-    p = new Projects({ root: settings.root, port, log, runtimes });
+    p = new Projects({
+      root: settings.root, port, log, runtimes,
+      policies: settings.projectServices ||= {}, savePolicies: saveSettings,
+      activity: (id, line) => panelServices.log(id, line),
+    });
     const plugins = new Plugins(
       path.join(app.getPath("userData"), "plugins"),
       settings.root,
@@ -275,6 +285,7 @@ async function startServer(port) {
     webSince = Date.now();
     settings.port = port;
     saveSettings();
+    if (!quitting) await p.startSelected();
     log("info", `Web: http://localhost:${port} · DB Studio: ${c.adminUrl}`);
     return { ok: true };
   } catch (e) {
@@ -284,6 +295,7 @@ async function startServer(port) {
       p?.stopAll(),
       localHttps?.close(),
     ]);
+    server = control = projects = localHttps = webSince = null;
     return fail(e);
   } finally {
     webTransition = null;
@@ -321,6 +333,18 @@ async function stopServer() {
 
 /* ---------- IPC ---------- */
 ipcMain.handle("state:get", () => state());
+ipcMain.handle("services:get", () => panelServices.status());
+ipcMain.handle("services:set", (_e, key, value) => {
+  if (smokeMode && key === "login") throw Error("Login changes disabled during tests");
+  panelServices.set(key, value);
+  pushStatus();
+  return panelServices.status();
+});
+ipcMain.handle("services:logs", () => {
+  panelServices.activity.flush();
+  fs.mkdirSync(panelServices.activity.dir, { recursive: true, mode: 0o700 });
+  return shell.openPath(panelServices.activity.dir);
+});
 function storageProjects() {
   if (webTransition || cleaningStorage) throw Error("Workspace busy");
   assertWebRoot(settings.root, settings.dataRoot, installedRoot(), [
@@ -831,16 +855,31 @@ function createWindow() {
   }
   win = new BrowserWindow(opts);
   win.on("close", event => {
+    if (!quitting && panelServices.tray) {
+      event.preventDefault();
+      win.hide();
+      return;
+    }
     if (maintaining) {
       event.preventDefault();
       log("warn", "Please wait for maintenance to finish before closing JSAMPP.");
     }
   });
-  win.once("ready-to-show", () => win.show());
+  win.once("ready-to-show", () => {
+    if (!panelServices.tray || !process.argv.includes("--jsampp-login")) win.show();
+  });
   win.loadFile(path.join(__dirname, "renderer", "index.html"));
 }
 
 if (!smokeMode && !app.requestSingleInstanceLock()) app.exit(0);
+function showPanel() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+app.on("second-instance", showPanel);
+app.on("activate", showPanel);
 app.setName("JSAMPP Panel");
 // ล็อกหน้าต่างให้เปิดได้แค่หน้าของโปรแกรมเอง: ห้ามนำทางไปที่อื่น ห้ามเปิดหน้าต่างใหม่ ห้ามขอสิทธิ์กล้อง/ไมค์/ตำแหน่ง ฯลฯ
 app.on("web-contents-created", (_e, wc) => {
@@ -933,6 +972,9 @@ app.whenReady().then(() => {
     log,
   });
   backup.start();
+  panelServices = new PanelServices(require("electron"), settings, saveSettings, showPanel,
+    path.join(app.getPath("userData"), "logs"));
+  try { panelServices.updateTray(); } catch (e) { log("warn", e.message); }
   createWindow();
   if (smokeMode) {
     (async () => {
@@ -977,6 +1019,23 @@ app.whenReady().then(() => {
         const wp = await getPort();
         const result = await startServer(wp);
         if (!result.ok) throw Error(result.error);
+        const serviceCheck = await win.webContents.executeJavaScript(`(async () => {
+          document.getElementById("settings-btn").click();
+          const count = document.querySelectorAll("[data-service-option]").length;
+          const enabled = await window.api.services.set("preventSleep", true);
+          const disabled = await window.api.services.set("preventSleep", false);
+          document.getElementById("settings-dialog").close();
+          return count === 6 && enabled.awake && !disabled.awake;
+        })()`);
+        if (!serviceCheck) throw Error("Service preferences or power blocker failed");
+        if (process.platform === "win32") {
+          panelServices.set("tray", true);
+          win.close();
+          if (win.isDestroyed() || win.isVisible()) throw Error("Close to tray failed");
+          showPanel();
+          if (!win.isVisible()) throw Error("Restore from tray failed");
+          panelServices.set("tray", false);
+        }
         if (app.isPackaged) {
           const profile = require("./release-info.json").profile;
           if (profile !== "core") {
@@ -1003,6 +1062,25 @@ app.whenReady().then(() => {
         const r = await fetch(new URL(control.url).origin + "/portal/");
         if (!r.ok || !(await r.text()).includes("Workspace Tools"))
           throw Error("Portal smoke failed");
+        const portal = new BrowserWindow({ show: false, webPreferences: {
+          contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false,
+        } });
+        try {
+          await portal.loadURL(control.url);
+          const saved = await portal.webContents.executeJavaScript(`(async () => {
+            const wait = () => new Promise(resolve => setTimeout(resolve, 50));
+            for (let i = 0; i < 100 && !document.querySelector(".manage-service"); i++) await wait();
+            document.querySelector(".manage-service").click();
+            const form = document.getElementById("service-form");
+            form.querySelector("input[type=number]").value = "768";
+            form.querySelector("input[type=checkbox]").checked = true;
+            form.requestSubmit();
+            for (let i = 0; i < 100 && document.getElementById("service-dialog").open; i++) await wait();
+            return document.getElementById("service-name").textContent;
+          })()`);
+          const policy = projects.summary().find(p => p.id === saved)?.servicesPolicy;
+          if (policy?.memoryMB !== 768 || !policy.restart) throw Error("Portal service settings failed");
+        } finally { portal.destroy(); }
         const security = await win.webContents.executeJavaScript(
           'typeof window.require === "undefined" && typeof window.process === "undefined"',
         );
@@ -1027,6 +1105,13 @@ app.whenReady().then(() => {
     return;
   }
 
+  // The database should be ready before launching any selected Node applications.
+  (async () => {
+    if (panelServices.prefs.database && maria.installed()) {
+      try { await maria.start(); } catch (e) { fail(e); }
+    }
+    if (!quitting && panelServices.prefs.web) await startServer(settings.port);
+  })().catch(fail);
   // Application updates are informational only: no unattended execution of downloaded code.
   if (app.isPackaged)
     setTimeout(async () => {
@@ -1071,6 +1156,9 @@ app.on("before-quit", (e) => {
       await backup?.stop();
       await maria?.stop();
     })(),
-  ]).finally(() => app.exit(0));
+  ]).finally(() => {
+    panelServices?.close();
+    app.exit(0);
+  });
 });
 app.on("window-all-closed", () => app.quit());

@@ -76,12 +76,41 @@
         <small data-en="Node services">บริการ Node.js</small><strong id="services">—</strong>
       </div>
     </section>
-    <section id="shared-site" hidden aria-live="polite">
+    <section id="shared-site" hidden aria-label="Hosting">
+      <header id="hosting-header" hidden>
+        <div>
+          <strong data-en="Hosted websites">ศูนย์ควบคุมเว็บไซต์</strong>
+          <span class="hint" id="hosting-count"></span>
+        </div>
+        <div class="internet-actions">
+          <button type="button" id="hosting-toggle" class="button"></button>
+          <button type="button" id="hosting-close" class="button danger" data-en="Stop all sharing">หยุดแชร์ทั้งหมด</button>
+        </div>
+      </header>
+      <nav id="hosting-sites" aria-label="Hosted websites" hidden></nav>
       <div>
-        <strong data-en="Sharing website">กำลังแชร์เว็บไซต์</strong> · <span id="shared-name"></span>
+        <strong id="shared-state" aria-live="polite"></strong> · <span id="shared-name"></span>
         <a id="shared-url" target="_blank" rel="noopener noreferrer"></a>
+        <div id="shared-network" class="hint"></div>
       </div>
-      <button type="button" id="unshare" class="button" data-en="Stop sharing">ปิดการเข้าถึง</button>
+      <section class="hosting-actions">
+        <button type="button" id="share-toggle" class="button" hidden></button>
+        <button type="button" id="unshare" class="button danger" data-en="Stop sharing this site">หยุดแชร์เว็บนี้</button>
+      </section>
+      <p class="hint" id="hosting-hint" data-en="Pause keeps the address and returns HTTP 503. Stop sharing closes the port and its public link.">พักเพื่อเก็บลิงก์เดิมไว้ ผู้เข้าชมจะได้รับ HTTP 503 หากหยุดแชร์จะปิดพอร์ตและลิงก์สาธารณะของเว็บนี้</p>
+      <section id="internet-panel" hidden>
+        <div>
+          <strong data-en="Internet · 4G / 5G">อินเทอร์เน็ต · 4G / 5G</strong>
+          <a id="internet-url" target="_blank" rel="noopener noreferrer" hidden></a>
+          <div id="internet-status" class="hint"></div>
+        </div>
+        <div class="internet-actions">
+          <button type="button" id="routes-open" class="button" data-en="VPN &amp; Public IP">VPN และ Public IP</button>
+          <button type="button" id="internet-copy" class="button" hidden data-en="Copy link">คัดลอกลิงก์</button>
+          <button type="button" id="internet-open" class="primary" data-en="Share over Internet">แชร์ผ่านอินเทอร์เน็ต</button>
+          <button type="button" id="internet-stop" class="button danger" hidden data-en="Stop Internet link">ปิดลิงก์อินเทอร์เน็ต</button>
+        </div>
+      </section>
     </section>
     <div id="message" role="status" aria-live="polite"></div>
     <section class="list-head">
@@ -130,22 +159,102 @@
     </div>
   </dialog>
 
+  <dialog id="routes" aria-labelledby="routes-title">
+    <div class="dialog-head">
+      <h2 id="routes-title" data-en="VPN &amp; Public IP">VPN และ Public IP</h2>
+      <button class="button" type="button" data-close="routes" data-en="Close">ปิด</button>
+    </div>
+    <p id="routes-source"></p>
+    <p id="routes-unavailable" role="status" class="danger" hidden></p>
+    <div id="routes-setup">
+      <p class="hint" data-en="Both paths can use this site. Public access lets visitors reach it without a VPN. Reserve the LAN address in DHCP first.">ทั้งสองวิธีใช้เว็บเดียวกันได้ เมื่อเปิดทางสาธารณะ คนที่ไม่มี VPN ก็เข้าเว็บนี้ได้ ควรจอง IP เครื่องนี้ใน DHCP ของเราเตอร์ก่อน</p>
+      <details class="config-group" open>
+        <summary data-en="VPN · Use the same LAN address">VPN · ใช้ IP เดิมของเครื่อง</summary>
+        <p id="vpn-adapter" class="hint"></p>
+        <ol>
+          <li><span data-en="Install Tailscale on Windows and the phone, then connect both to the same tailnet.">ติดตั้ง Tailscale บนคอมและมือถือ แล้วเชื่อมทั้งคู่เข้าเครือข่าย Tailscale เดียวกัน</span>
+            <a href="https://tailscale.com/download" target="_blank" rel="noreferrer" data-en="Download">ดาวน์โหลด</a></li>
+          <li><span data-en="On Windows, follow the subnet router guide and advertise just this host from PowerShell.">ตั้งค่า Windows ตามคู่มือ Subnet Router แล้วประกาศเส้นทางเฉพาะเครื่องนี้ผ่าน PowerShell</span>
+            <a href="https://tailscale.com/docs/features/subnet-routers/how-to/setup?tab=windows" target="_blank" rel="noreferrer" data-en="Windows guide">คู่มือ Windows</a>
+            <div class="route-value"><code id="vpn-command"></code><button type="button" class="button" id="vpn-copy" data-en="Copy command">คัดลอกคำสั่ง</button></div>
+            <p class="hint" data-en="This replaces the advertised route list. If routes already exist, keep them and append this /32 instead.">คำสั่งนี้แทนที่รายการเส้นทางเดิม ถ้ามีเส้นทางอื่นอยู่ ให้คงรายการเดิมและเพิ่ม /32 นี้ต่อท้ายโดยคั่นด้วยจุลภาค</p></li>
+          <li><span id="vpn-approve"></span>
+            <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noreferrer" data-en="Manage routes">จัดการเส้นทาง</a></li>
+        </ol>
+        <div class="route-value"><code id="vpn-url"></code><button type="button" class="button" id="vpn-url-copy" data-en="Copy URL">คัดลอกลิงก์</button></div>
+      </details>
+      <details class="config-group">
+        <summary data-en="Public IP · Port forwarding">Public IP · ตั้งค่า Port Forwarding</summary>
+        <p class="hint" data-en="Enter the WAN IPv4 from your router’s Internet status page. The address is checked locally. Nothing is sent or changed.">กรอก WAN IPv4 จากหน้าสถานะอินเทอร์เน็ตของเราเตอร์ ตรวจเฉพาะในหน้านี้ ไม่มีการส่ง IP ออกไปหรือปรับเราเตอร์</p>
+        <div class="route-fields">
+          <label>WAN IPv4<input id="route-wan" autocomplete="off" placeholder="WAN IPv4" maxlength="15" /></label>
+          <label><span data-en="External TCP port">พอร์ต TCP ภายนอก</span><input id="route-port" type="number" min="1" max="65535" /></label>
+        </div>
+        <label class="field"><span data-en="Destination on this computer">ปลายทางในเครื่องนี้</span>
+          <select id="route-protocol">
+            <option value="https" data-en="HTTPS via a configured reverse proxy on port 443">HTTPS ผ่าน Reverse Proxy ที่ตั้งไว้บนพอร์ต 443</option>
+            <option value="http" data-en="Direct HTTP · Public test content only">HTTP โดยตรง · เฉพาะข้อมูลทดสอบสาธารณะ</option>
+          </select>
+        </label>
+        <p id="route-status" role="status"></p>
+        <div id="route-result" hidden>
+          <div class="route-value"><code id="route-rule"></code></div>
+          <p id="route-guidance"></p>
+          <div class="route-value"><code id="route-url"></code><button type="button" class="button" id="route-copy" data-en="Copy URL">คัดลอกลิงก์</button></div>
+          <p class="hint" data-en="Test over mobile data with Wi-Fi and VPN off. This URL is a preview. JSAMPP has not tested incoming connections.">ลองจากเน็ตมือถือโดยปิด Wi-Fi และ VPN ลิงก์นี้เป็นตัวอย่างตามค่าที่กรอก ยังไม่ได้ตรวจว่าเชื่อมต่อจากภายนอกได้จริง</p>
+        </div>
+        <p class="hint" data-en="Never forward the Portal, database, or admin ports. Remove router rules after use. Stopping JSAMPP does not remove them.">ห้ามส่งต่อพอร์ต Portal ฐานข้อมูล หรือหน้าจัดการ ลบกฎในเราเตอร์เมื่อเลิกใช้งาน การปิด JSAMPP ไม่ได้ลบกฎให้</p>
+      </details>
+      <p id="route-feedback" role="status"></p>
+    </div>
+  </dialog>
+
+  <dialog id="internet-confirm" aria-labelledby="internet-title">
+    <div class="dialog-head">
+      <h2 id="internet-title" data-en="Create a public HTTPS link?">สร้างลิงก์ HTTPS สาธารณะหรือไม่?</h2>
+    </div>
+    <strong id="internet-name"></strong>
+    <p data-en="Anyone with the link can access this website and its API through Cloudflare. Check that your app protects private data and requires sign-in where needed.">ทุกคนที่มีลิงก์จะเข้าถึงเว็บนี้และ API ผ่าน Cloudflare ได้ ตรวจว่าเว็บป้องกันข้อมูลส่วนตัวและให้เข้าสู่ระบบในส่วนที่จำเป็นแล้ว</p>
+    <p class="hint" data-en="This temporary link is for testing. Closing the tab keeps it active. Stop the link here when you finish.">ลิงก์นี้ใช้ทดสอบชั่วคราว ปิดแท็บแล้วลิงก์ยังใช้งานได้ เมื่อเสร็จให้กดปิดลิงก์อินเทอร์เน็ต</p>
+    <div class="dialog-actions">
+      <button type="button" class="button" data-close="internet-confirm" autofocus data-en="Cancel">ยกเลิก</button>
+      <button type="button" class="primary" id="internet-submit" data-en="Create public link">สร้างลิงก์สาธารณะ</button>
+    </div>
+  </dialog>
+
   <dialog id="share-site" aria-labelledby="share-title">
     <form id="share-form">
       <div class="dialog-head"><h2 id="share-title" data-en="Share website">เปิดให้เข้าชมเว็บไซต์</h2></div>
       <strong id="share-name"></strong>
-      <p class="hint" data-en="Choose the computer’s IPv4 address. Use 127.0.0.1 only for local testing or a reverse proxy.">เลือก IPv4 ของเครื่องนี้ ใช้ 127.0.0.1 เฉพาะทดสอบในเครื่องหรือใช้กับ Reverse Proxy</p>
+      <p class="hint" data-en="Select Wi-Fi or Ethernet for local access. For mobile data, use Share over Internet after this step. Select 127.0.0.1 to skip LAN access.">เลือก Wi-Fi หรือ Ethernet สำหรับวงเดียวกัน ถ้าใช้เน็ตมือถือ ให้กด “แชร์ผ่านอินเทอร์เน็ต” หลังขั้นตอนนี้ เลือก 127.0.0.1 หากไม่ต้องการเปิดให้วง LAN เข้าชม</p>
       <div class="share-fields">
         <label>IPv4<select id="share-host" required></select></label>
         <label><span data-en="Site port">พอร์ตเว็บไซต์</span><input id="share-port" type="number" min="1024" max="65535" value="8088" required></label>
       </div>
+      <p id="share-network" class="hint" aria-live="polite"></p>
       <p id="share-scope"></p>
       <p class="hint" data-en="Anyone who can reach this address can use the site and its API. HTTP is unencrypted. Use HTTPS for the Internet. This does not configure your router or firewall.">ทุกคนที่เชื่อมต่อถึง IP และพอร์ตนี้จะใช้เว็บและ API ได้ HTTP ไม่เข้ารหัส ควรใช้ HTTPS สำหรับอินเทอร์เน็ต โปรแกรมไม่ปรับเราเตอร์หรือไฟร์วอลล์ให้</p>
-      <p class="hint" data-en="Closing this tab keeps sharing active. Stop sharing here or stop the web server.">ปิดแท็บแล้วเว็บยังแชร์อยู่ ให้กดปิดการเข้าถึงหรือหยุดเว็บเซิร์ฟเวอร์</p>
+      <p class="hint" data-en="Closing this tab keeps sharing active. Use a separate port per site. Check existing router rules before reusing a port.">ปิดแท็บแล้วเว็บยังแชร์อยู่ ใช้พอร์ตแยกแต่ละเว็บ ตรวจสอบกฎส่งต่อพอร์ตในเราเตอร์ก่อนนำพอร์ตเดิมมาใช้ซ้ำ</p>
       <div id="share-error" role="alert"></div>
       <div class="dialog-actions">
         <button type="button" class="button" data-close="share-site" data-en="Cancel">ยกเลิก</button>
         <button type="submit" class="primary" id="share-submit" data-en="Start sharing">เปิดให้เข้าชม</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="service-dialog" aria-labelledby="service-title">
+    <form id="service-form">
+      <div class="dialog-head">
+        <h2 id="service-title" data-en="Manage services">ดูแลบริการ</h2>
+        <button class="button" type="button" data-close="service-dialog" aria-label="Close">✕</button>
+      </div>
+      <strong id="service-name"></strong>
+      <section class="config-group" id="service-fields"></section>
+      <div id="service-error" role="alert"></div>
+      <div class="dialog-actions">
+        <button type="button" class="button" data-close="service-dialog" data-en="Cancel">ยกเลิก</button>
+        <button type="submit" id="service-save" class="primary" data-en="Save">บันทึก</button>
       </div>
     </form>
   </dialog>

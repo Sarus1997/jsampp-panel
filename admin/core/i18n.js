@@ -44,7 +44,8 @@ export const I18N = {
     account_required: 'ตั้งรหัสผ่านใหม่ก่อนใช้งาน DB Studio', username_required: 'กรุณากรอกชื่อผู้ใช้', font_size: 'ขนาดตัวอักษร', change_pass_warn: 'กำลังใช้รหัสตั้งต้น (root)',
     cur_pass: 'รหัสผ่านเดิม', new_pass: 'รหัสผ่านใหม่', confirm_pass: 'ยืนยันรหัสผ่านใหม่',
     pass_mismatch: 'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน', pass_saved: 'บันทึกบัญชี DB Studio แล้ว',
-    logout: 'ออกจากระบบ', logged_out: 'ออกจากระบบแล้ว',
+    logout: 'ออกจากระบบ', logged_out: 'ออกจากระบบสำเร็จ', logged_in: 'เข้าสู่ระบบสำเร็จ',
+    signing_in: 'กำลังเข้าสู่ระบบ…', signing_out: 'กำลังออกจากระบบ…',
   },
   en: {
     server_title: 'MariaDB Server', server: 'Server',
@@ -89,7 +90,8 @@ export const I18N = {
     account_required: 'Set a new password before using DB Studio.', username_required: 'Enter a username.', font_size: 'Font size', change_pass_warn: 'Using default password (root)',
     cur_pass: 'Current Password', new_pass: 'New Password', confirm_pass: 'Confirm New Password',
     pass_mismatch: 'New passwords do not match', pass_saved: 'DB Studio account saved',
-    logout: 'Sign Out', logged_out: 'Signed out',
+    logout: 'Sign Out', logged_out: 'Signed out', logged_in: 'Signed in',
+    signing_in: 'Signing in…', signing_out: 'Signing out…',
   },
 };
 

@@ -1,6 +1,6 @@
 **2.6.0** · [Windows build and runtime management guide (ไทย)](START-HERE.th.md) · Run `npm ci` then `npm run dist` on Windows x64. See Updates → Node.js for project defaults and downloads.
 
-**Share one website** in Project Portal. Start a production Node project or select a static site, choose Share website, then select an IPv4 address and a separate port. Stop sharing from the banner. Sharing is off by default. Use a TLS reverse proxy for Internet access. [Network setup and limitations (ไทย)](README.th.md)
+**Host multiple websites on this PC** in Project Portal. For each production Node project or static site, choose Share website, an IPv4 address and a unique port. Pause and resume access per site or as a group. A group resume preserves individual pauses. Stop sharing to close the site's listener and temporary public link. Sharing starts off each time you launch JSAMPP. [Network setup and limitations (ไทย)](README.th.md)
 
 > **v2.5.3 Project Portal:** [Next.js startup diagnostic and retry improvements](HOTFIX-2.5.3.th.md)
 
