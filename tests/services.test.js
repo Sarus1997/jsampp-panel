@@ -124,6 +124,28 @@ test("startup is opt-in, bound to the trusted workspace and revoked on npm chang
   assert.equal(projects.jobs.get("project").children.size,0);
 });
 
+test("restart backoff begins after slow process cleanup", async t => {
+  const {projects:p} = await fixture(t);
+  p.retryDelays = [100];
+  const job = {
+    id: "project", state: "running", policy: options({restart:true}),
+    attempts: [], logs: [], children: new Map([["app", {child:{pid:1}}]]),
+  };
+  p.jobs.set(job.id, job);
+  // Model POSIX process-group cleanup taking longer than the configured backoff.
+  p.kill = async item => {
+    await new Promise(ok => setTimeout(ok, 250));
+    item.exited = true;
+  };
+  await p.interrupt(job, "run", "fixture crash");
+  assert.equal(job.state, "starting");
+  assert.equal(job.cleaning, false);
+  assert.ok(job.retryAt > Date.now(), "restart deadline must follow cleanup");
+  await p.stop(job.id);
+  assert.equal(job.retryAt, null);
+  assert.equal(job.state, "stopped");
+});
+
 test("crash recovery keeps an active share, manual unshare and stop cancel recovery", async t => {
   const {projects:p,url} = await fixture(t);
   p.retryDelays = [350,350,350];
