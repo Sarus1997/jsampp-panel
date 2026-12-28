@@ -73,6 +73,8 @@ const {
 } = require("./lib/install-layout");
 const { releaseStatus } = require("./lib/release-status");
 
+const { findApache, apacheProxy } = require("./lib/apache");
+let controlStart = null, nodeOnly = false;
 let win = null;
 let server = null,
   control = null,
@@ -91,6 +93,7 @@ let updateInfo = null; // { version, series } เมื่อมีเวอร�
 const settings = {
   port: 8080,
   phpPort: 8082,
+  phpEngine: "cgi",
   adminPort: 8081,
   root: null,
   dataRoot: null,
@@ -168,10 +171,12 @@ function state() {
   return {
     appVersion: app.getVersion(),
     php: {
+      apache: !!findApache(), engine: settings.phpEngine,
       running: !!phpServer, port: settings.phpPort, since: phpSince,
       transition: phpTransition, installed: !!findCgi(),
     },
     web: {
+      nodeOnly: !!server && nodeOnly, adminRunning: !!control,
       running: !!server,
       transition: webTransition,
       port: settings.port,
@@ -203,8 +208,30 @@ const fail = (e) => {
 };
 
 /* ---------- เว็บเซิร์ฟเวอร์ JS ---------- */
-async function startServer(port) {
-  if (maintaining) return { ok: false, error: "Maintenance in progress" };
+async function ensureControl() {
+  if (control) return control;
+  if (!controlStart) {
+    const instance = createControlServer({
+      port: settings.adminPort, maria, adminDir: path.join(__dirname, "admin"),
+      ui: () => settings.ui, log, handleAdmin,
+    });
+    controlStart = instance.start().then(() => control = instance)
+      .finally(() => { controlStart = null; });
+  }
+  return controlStart;
+}
+
+async function closeIdleControl() {
+  if (!control || server || phpServer || maria.running || maria.starting ||
+      webTransition === "starting" || phpTransition === "starting") return;
+  const old = control;
+  control = null;
+  clearSessions();
+  await old.stop();
+}
+
+async function startServer(port, onlyNode = false) {
+  if (quitting || maintaining) return { ok: false, error: "Maintenance in progress" };
   if (cleaningStorage)
     return { ok: false, error: "Project cleanup in progress" };
   if (webTransition) return { ok: false, error: "Server is busy" };
@@ -223,7 +250,6 @@ async function startServer(port) {
     return fail(new Error("Invalid or conflicting web/admin ports"));
   webTransition = "starting";
   let p, c, s;
-  clearSessions();
   try {
     pushStatus();
     p = new Projects({
@@ -249,27 +275,20 @@ async function startServer(port) {
           mariadb: maria.userApi(),
           adminUrl: c.adminUrl,
           projects: p,
-          tlsOptions,
+          nodeOnly: onlyNode, tlsOptions,
         }),
     });
-    c = createControlServer({
-      port: adminPort,
-      projects: p,
-      maria,
-      adminDir: path.join(__dirname, "admin"),
-      ui: () => settings.ui,
-      log,
-      handleAdmin,
-      extensions: {
+    c = await ensureControl();
+    c.setPortal(p, {
         manageNode,
         runtimes,
         backup,
         https: h,
         plugins,
         provision: (id, role) => provisionProjectDb(p, maria, id, role),
-      },
     });
     s = createJsServer({
+      nodeOnly: onlyNode,
       root: settings.root,
       port,
       log,
@@ -277,7 +296,7 @@ async function startServer(port) {
       adminUrl: c.adminUrl,
       projects: p,
     });
-    await c.start();
+    nodeOnly = onlyNode;
     await s.start();
     projects = p;
     control = c;
@@ -298,14 +317,15 @@ async function startServer(port) {
   } catch (e) {
     await Promise.allSettled([
       s?.stop(),
-      c?.stop(),
+      c?.setPortal(null),
       p?.stopAll(),
       localHttps?.close(),
     ]);
-    server = control = projects = localHttps = webSince = null;
+    server = projects = localHttps = webSince = null;
     return fail(e);
   } finally {
     webTransition = null;
+    await closeIdleControl();
     pushStatus();
   }
 }
@@ -320,25 +340,24 @@ async function stopServer() {
     pushStatus();
     await Promise.allSettled([
       server.stop(),
-      control?.stop(),
+      control?.setPortal(null),
       projects?.stopAll(),
       localHttps?.close(),
     ]);
     server = null;
-    control = null;
     projects = null;
     localHttps = null;
     webSince = null;
-    clearSessions();
     log("info", "หยุดเว็บและ Node services แล้ว");
     return { ok: true };
   } finally {
     webTransition = null;
+    await closeIdleControl();
     pushStatus();
   }
 }
 
-async function startPhp(value) {
+async function startPhp(value, engine = settings.phpEngine) {
   if (phpTransition || maintaining || cleaningStorage || quitting) return { ok: false, error: "Server is busy" };
   if (phpServer) return { ok: true };
   const port = Number(value);
@@ -347,13 +366,22 @@ async function startPhp(value) {
       [settings.port, settings.adminPort, maria.port].map(Number).includes(port))
     return fail(Error("Select a different PHP port (1024–65535)"));
   phpTransition = "starting";
-  const previousPort = settings.phpPort;
+  const previousPort = settings.phpPort, previousEngine = settings.phpEngine;
   let candidate;
   try {
     pushStatus();
+    const admin = await ensureControl();
     candidate = createJsServer({ root: settings.root, port, phpOnly: true,
+      adminUrl: admin.adminUrl, listenPort: engine === "apache" ? 0 : port,
       log: (level, message) => log(level, "PHP · " + message) });
+    if (engine === "apache") candidate = apacheProxy(candidate, port, message => {
+      if (phpServer !== candidate) return;
+      phpServer = phpSince = null;
+      log("error", message);
+      closeIdleControl().then(pushStatus);
+    });
     await candidate.start();
+    settings.phpEngine = engine === "apache" ? "apache" : "cgi";
     settings.phpPort = port;
     saveSettings();
     phpServer = candidate;
@@ -361,12 +389,14 @@ async function startPhp(value) {
     log("info", "PHP: http://localhost:" + port + "/");
     return { ok: true };
   } catch (e) {
+    settings.phpEngine = previousEngine;
     settings.phpPort = previousPort;
     await candidate?.stop();
     phpServer = phpSince = null;
     return fail(e);
   } finally {
     phpTransition = null;
+    await closeIdleControl();
     pushStatus();
   }
 }
@@ -382,12 +412,13 @@ async function stopPhp() {
     return { ok: true };
   } finally {
     phpTransition = null;
+    await closeIdleControl();
     pushStatus();
   }
 }
 
 /* ---------- IPC ---------- */
-ipcMain.handle("php:start", (_e, port) => startPhp(port));
+ipcMain.handle("php:start", (_e, port, engine) => startPhp(port, engine));
 ipcMain.handle("php:stop", () => stopPhp());
 ipcMain.handle("php:open", () => {
   if (phpServer) return shell.openExternal("http://localhost:" + settings.phpPort + "/");
@@ -443,10 +474,10 @@ ipcMain.handle("release:open", async () => {
   return { ok: true };
 });
 ipcMain.handle("data:open", () => shell.openPath(settings.dataRoot));
-ipcMain.handle("server:start", (_e, port) => startServer(port));
+ipcMain.handle("server:start", (_e, port, mode) => startServer(port, mode === "node"));
 ipcMain.handle("server:stop", () => stopServer());
 ipcMain.handle("portal:open", async () => {
-  if (!control) {
+  if (!server) {
     const r = await startServer(settings.port);
     if (!r.ok) return r;
   }
@@ -456,12 +487,12 @@ ipcMain.handle("portal:open", async () => {
 ipcMain.handle("admin:port", (_e, value) => {
   const n = Number(value);
   if (
-    server ||
+    control || controlStart || phpTransition || server ||
     webTransition ||
     !Number.isInteger(n) ||
     n < 1024 ||
     n > 65535 ||
-    n === settings.port || (phpServer && n === settings.phpPort)
+    n === Number(maria.port) || n === settings.port || (phpServer && n === settings.phpPort)
   )
     return {
       ok: false,
@@ -494,7 +525,7 @@ ipcMain.handle("root:choose", async () => {
   settings.root = r.filePaths[0];
   saveSettings();
   log("info", `เปลี่ยนโฟลเดอร์เว็บเป็น ${settings.root}`);
-  if (was) await startServer(settings.port);
+  if (was) await startServer(settings.port, nodeOnly);
   if (hadPhp) await startPhp(settings.phpPort);
   pushStatus();
   return state();
@@ -835,6 +866,9 @@ ipcMain.handle("mariadb:start", async (_e, port) => {
   const n = Number(port);
   if (!Number.isInteger(n) || n < 1 || n > 65535)
     return { ok: false, error: "พอร์ตต้องเป็นตัวเลข 1–65535" };
+  if (n === Number(settings.adminPort) || (server && n === Number(settings.port)) ||
+      (phpServer && n === Number(settings.phpPort)))
+    return { ok:false, error:"Choose a different MariaDB port" };
   settings.mariadbPort = n;
   saveSettings();
   try {
@@ -849,6 +883,8 @@ ipcMain.handle("mariadb:stop", async () => {
     if (installing) throw Error("Installation running");
     if (backup?.active) throw Error("Wait for database backup to finish");
     await maria.stop();
+    await closeIdleControl();
+    pushStatus();
     return { ok: true };
   } catch (e) {
     return fail(e);
@@ -875,9 +911,15 @@ ipcMain.handle("clip:write", (_e, text) => {
   clipboard.writeText(String(text).slice(0, 500000));
   return { ok: true };
 });
-ipcMain.handle("open:dbadmin", () =>
-  control ? shell.openExternal(control.adminUrl) : null,
-);
+ipcMain.handle("open:dbadmin", async () => {
+  if (!maria.running || quitting || maintaining) return { ok:false, error:"MariaDB is not ready" };
+  try {
+    const admin = await ensureControl();
+    pushStatus();
+    await shell.openExternal(admin.adminUrl);
+    return { ok:true };
+  } catch (e) { return fail(e); }
+});
 
 /* ---------- หน้าต่าง / วงจรชีวิต ---------- */
 function createWindow() {
@@ -1080,6 +1122,27 @@ app.whenReady().then(() => {
           });
         settings.adminPort = await getPort();
         const wp = await getPort();
+        await win.webContents.executeJavaScript(`
+          document.getElementById("web-port").value = ${wp};
+          document.getElementById("node-toggle").click();
+        `);
+        for (let i=0; i<100 && (!server || webTransition); i++)
+          await new Promise(resolve => setTimeout(resolve,50));
+        if (!server || !nodeOnly || phpServer || maria.running)
+          throw Error("Node-only button started the wrong services");
+        if ((await fetch("http://localhost:" + wp + "/php-demo/")).status !== 404)
+          throw Error("Node-only mode exposed PHP");
+        if (findCgi()) {
+          const pp = await getPort();
+          const started = await startPhp(pp);
+          if (!started.ok) throw Error(started.error);
+          await stopServer();
+          const admin = await fetch("http://localhost:" + pp + "/jsadmin/");
+          if (!admin.ok || !admin.url.endsWith("/jsadmin/") || !phpServer || server)
+            throw Error("PHP-only DB Studio failed");
+          await stopPhp();
+          if (control) throw Error("Idle admin listener");
+        } else await stopServer();
         const result = await startServer(wp);
         if (!result.ok) throw Error(result.error);
         if (findCgi()) {
@@ -1171,6 +1234,7 @@ app.whenReady().then(() => {
         app.exit(0);
       } catch (e) {
         console.error(e);
+        await stopPhp();
         await stopServer();
         await backup.stop();
         await maria?.stop().catch(() => { });
@@ -1233,7 +1297,8 @@ app.on("before-quit", (e) => {
       await backup?.stop();
       await maria?.stop();
     })(),
-  ]).finally(() => {
+  ]).finally(async () => {
+    await control?.stop();
     panelServices?.close();
     app.exit(0);
   });

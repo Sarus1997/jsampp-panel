@@ -28,6 +28,7 @@ export function attachAutocomplete(ta, getWords) {
   const accept = (i) => {
     const w = wordAt();
     ta.setRangeText(items[i].text, w.start, w.pos, 'end');
+    ta.dispatchEvent(new Event('input'));
     close();
     ta.focus();
   };

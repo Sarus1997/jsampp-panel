@@ -10,7 +10,7 @@
 
 > **v2.5.3 Distribution:** ดู [คู่มือ Packaging และ GitHub Releases](RELEASE-2.5.th.md) สำหรับคำสั่ง build ใหม่, online installer, ข้อมูลผู้ใช้ และข้อจำกัดก่อนเผยแพร่
 
-# JSAMPP — JavaScript web server + MariaDB + DB Admin
+# JSAMPP — Node.js, PHP, MariaDB and DB Studio
 
 **English** | [ภาษาไทย](README.th.md) | [2.3.0 upgrade and Project Portal guide (ไทย)](UPGRADE-2.3.th.md)
 
@@ -24,18 +24,40 @@ A local development stack. It is not meant for production or public hosting.
 |---|---|
 | JS web server | Runs `.js .jhtml .mjs .ts .jsx .tsx` files in `htdocs` on every request, like PHP |
 | MariaDB | A real, portable SQL server |
-| DB Admin | Built-in database manager at `http://localhost:8080/jsadmin/` |
+| PHP Server | Serves PHP projects on a separate port using PHP CGI or Apache + CGI on Windows |
+| DB Admin | Opens DB Studio on the local control port, normally `http://127.0.0.1:8081/jsadmin/` |
 
 ## Quick start
 1. Install Node.js 18+.
 2. Double-click `Start-JSAMPP.bat` (Windows), `Start-JSAMPP.command` (macOS) or run `./start-JSAMPP.sh` (Linux). Or run `npm install` then `npm start`.
 3. Click **Install MariaDB** in the app (one-time download), or run `npm run setup` beforehand.
-4. Start the web server and MariaDB, then open DB Admin.
+4. Choose a service below. For database management alone, start MariaDB and click **Open DB Admin**.
+
+## Choose a server
+
+| Panel action | Default address | What runs |
+|---|---|---|
+| **Node.js only** | `http://localhost:8080/` | The main server with PHP projects disabled |
+| **Start** on Node.js + PHP | `http://localhost:8080/` | Node.js and PHP projects in separate folders |
+| **Start** on PHP Server | `http://localhost:8082/` | A list of PHP projects on an independent listener |
+| **Start** on MariaDB | `127.0.0.1:3306` | The database service |
+
+Stop the main server before switching its mode. The separate PHP server can run alongside either mode. Use different ports for each service. If a web server is running, **Open DB Admin** starts the installed MariaDB service when needed. Opening a PHP project directly does not start MariaDB.
+
+## Run a PHP project
+
+1. On Windows, run `node scripts/setup-php.js "D:\path\to\php"` from the repository with an extracted PHP distribution. The script creates `runtime/php` without overwriting an existing runtime. Alternatively, set `JSAMPP_PHP_CGI` to the full executable path before starting the panel.
+2. Put a trusted project in `htdocs/my-site/`. Place `index.php` and a file named `jsadmin.json` containing `{"mode":"php"}` in that folder. Keep Node project descriptors in a different folder.
+3. Start PHP Server and visit `http://localhost:8082/my-site/`. In combined mode, use `http://localhost:8080/my-site/`. Substitute your configured ports.
+4. For a database-backed site, start MariaDB, import the project's SQL and migrations into a dedicated database, and configure the app with its own database user, host and port. Store credentials outside `htdocs`. Copying PHP files alone does not transfer a database or a private XAMPP configuration.
+
+**Apache + CGI on Windows** uses a separate Apache process to forward local requests to JSAMPP's PHP CGI server. It looks for `C:\xampp\apache\bin\httpd.exe` or the full path in `JSAMPP_HTTPD`. Select the engine while PHP Server is stopped. This mode does not load XAMPP's virtual hosts, mod_php or project `.htaccess` rules. PHP runs with your OS account's permissions.
+
 
 Windows extras: `Start-JSAMPP-Hidden.vbs` starts without a console window, and `Create-Desktop-Shortcut.bat` adds a desktop icon.
 
 ## Where your projects live
-**Data location:** when run from the program folder (`Start-JSAMPP.bat` or `npm start`), `htdocs/` and `mariadb/` live inside it, and existing data in `Documents/JSAdmin` is moved there automatically. Setup.exe installs keep using `Documents/JSAdmin`.
+**Data location:** when run from the program folder (`Start-JSAMPP.bat` or `npm start`), `htdocs/` and `mariadb/` live inside it, and JSAMPP leaves existing data in place. Check the selected web folder before copying projects. Setup.exe installs keep using `Documents/JSAdmin`.
 
 Setup.exe installs: `Documents/JSAdmin/htdocs/` (with OneDrive it may be under `OneDrive/Documents`). The folder and sample files are created by the Windows installer and on app start. A folder that already has files is left untouched. Use **Change folder** in the app to use another location.
 
@@ -61,7 +83,9 @@ Always use `?` placeholders. See `sample-htdocs/` for examples; `sample-htdocs/s
 - **Server:** databases, users and privileges, running processes, variables.
 - **Database:** search all tables, ER diagram, views, routines, triggers, events, import and export (SQL, CSV, JSON, XML, gzip).
 - **Table:** browse and edit rows, BLOB upload, CSV import, columns, indexes, foreign keys, maintenance.
-- **SQL editor:** multiple statements, history, bookmarks, autocomplete, EXPLAIN.
+- **Sidebar** · Hide or resize it, double-click the divider to reset its width, or right-click a database or table to add a favorite and open related tools.
+- **SQL editor** · Open multiple queries with **+ SQL**. Drafts are scoped to the user, database and table in the current browser tab. Reload and reopen SQL to resume. Signing out clears these drafts. Save important queries separately.
+- **Query tools** · History, bookmarks, autocomplete, formatting and EXPLAIN.
 
 First login is `root` / `root`; you must then set a new password (8+ characters). The ER diagram is view-only.
 
@@ -91,7 +115,8 @@ The web server and MariaDB listen on localhost only, and requests with a non-loc
 ## Troubleshooting
 - **Electron failed to install correctly:** delete `node_modules/electron`, then run `npm install electron --foreground-scripts`.
 - **Port 3306 in use** (MySQL): change the MariaDB port in the app.
-- **DB Admin cannot connect:** start MariaDB first, then retry.
+- **PHP site returns 404** — Check the selected web folder, the PHP mode file and the port. Node.js only disables PHP on the main port.
+- **Database connection failed** — Check that MariaDB is running and the app uses the correct database, port and grants. DB Studio, MariaDB and the application's login form use separate credentials.
 
 ## Themes
 Eight themes and three animation levels, under Settings. To edit colours, change `SKINS` in `scripts/gen-themes.js` and run `npm run themes`.

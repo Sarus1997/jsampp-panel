@@ -171,3 +171,27 @@ test('admin port ignores unchanged values and clears validation errors after sav
   assert.deepEqual(calls, [8090]);
   assert.equal(el('error').hidden, true);
 });
+
+test('Node only uses web port and DB Admin starts MariaDB only when needed',async()=>{
+  const p=await panel();
+  p.api.startWeb=async(port,mode)=>{
+    assert.equal(mode,'node');assert.equal(Number(port),8080);
+    p.state.web.running=true;p.state.web.nodeOnly=true;p.publish();return {ok:true};
+  };
+  let opened=0;
+  p.api.openDbAdmin=async()=>{opened++;return {ok:true}};
+  assert.equal(p.el('admin-open').disabled,true);
+  await p.click('node-toggle');
+  assert.equal(p.state.php.running,false);
+  assert.equal(p.state.mariadb.running,false);
+  await p.click('admin-open');
+  assert.equal(p.state.mariadb.running,true);
+  await p.click('web-toggle');
+  await p.click('admin-open');
+  await p.click('maria-toggle');
+  await p.click('php-toggle');
+  await p.click('admin-open');
+  assert.equal(p.state.web.running,false);
+  assert.equal(opened,3);
+  assert.equal(p.calls.filter(c=>c[0]==='startMaria').length,2);
+});

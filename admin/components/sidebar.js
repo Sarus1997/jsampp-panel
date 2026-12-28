@@ -1,3 +1,4 @@
+import { favorites, objectActions } from './side-actions.js';
 import { S, store, hashFor, enc } from '../core/state.js';
 import { t } from '../core/i18n.js';
 import { $, el, icon } from '../core/dom.js';
@@ -180,6 +181,7 @@ function dbItem(d, q, openDbs, openColsMap) {
         onclick: toggleDb,
       }, caret(isOpen)) : null,
       el('a', {
+        ...objectActions(d.name,null,renderSide),
         href: hashFor(d.name),
         class: (isCur && !S.table ? 'on ' : '') + 'has-tog',
         'aria-expanded': hasExpandable ? String(isOpen) : null,
@@ -219,6 +221,7 @@ function dbItem(d, q, openDbs, openColsMap) {
                 onclick: toggleColumns,
               }, caret(isColsOpen)) : null,
               el('a', {
+                ...objectActions(d.name,tb.name,renderSide),
                 href: hashFor(d.name, tb.name),
                 'aria-expanded': showColsToggle ? String(isColsOpen) : null,
                 onclick: showColsToggle ? toggleColumns : null,
@@ -314,18 +317,26 @@ export function renderSide() {
       groupHeader('recent', t('side_recent'), recentClosed),
       !recentClosed
         ? el('ul', { class: 'dbs' }, recent.slice(0, 4).map((r) => el('li', {},
-          el('a', { href: hashFor(r.db, r.table), class: S.db === r.db && S.table === r.table ? 'on' : '' },
+          el('a', { ...objectActions(r.db,r.table,renderSide), href: hashFor(r.db, r.table), class: S.db === r.db && S.table === r.table ? 'on' : '' },
             el('span', { class: 'lbl' }, icon('table', 12), ` ${r.db}.${r.table}`)))))
         : null,
     ].filter(Boolean)
     : [];
 
+  const pins = favorites().filter(x => S.dbs.some(d => d.name === x.db)
+    && (!q || [x.db,x.table].join('.').toLowerCase().includes(q)));
+  const closed = !q && Boolean(closedGroups.favorites);
   const nodes = [
     el('div', { class: 'brand' },
       el('div', { class: 'brand-left' }, el('div', { class: 'brand-logo' }, 'JS'), el('strong', {}, 'DB Studio')),
       el('span', { class: 'sub' }, 'MariaDB')),
     searchInp,
     el('a', { href: '#/', class: !S.db ? 'on' : '' }, el('span', { class: 'lbl' }, icon('server', 14), ' ', t('server'))),
+    pins.length ? groupHeader('favorites',document.documentElement.lang === 'th' ? 'รายการโปรด' : 'Favorites',closed) : null,
+    pins.length && !closed ? el('ul',{class:'dbs favorite-list'},pins.map(({db,table}) =>
+      el('li',{},el('a',{...objectActions(db,table,renderSide),href:hashFor(db,table),
+        class:S.db===db && S.table===table?'on':''},
+        el('span',{class:'lbl'},'★ ',table ? db+'.'+table : db))))) : null,
     ...recentNodes,
     groupHeader('user', t('side_user_dbs'), userClosed, el('button', {
       type: 'button',

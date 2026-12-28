@@ -127,6 +127,7 @@
             <span data-i18n="portLabel">พอร์ต</span>
             <input id="web-port" type="number" min="1" max="65535" value="8080">
           </label>
+          <button id="node-toggle" data-i18n="nodeOnly">เฉพาะ Node.js</button>
           <button id="web-toggle" class="primary">เริ่ม</button>
           <button id="web-open" disabled data-i18n="openBrowser">เปิดในเบราว์เซอร์</button>
         </section>
@@ -145,6 +146,10 @@
             <span data-i18n="portLabel">พอร์ต</span>
             <input id="php-port" type="number" min="1024" max="65535" value="8082">
           </label>
+          <select id="php-engine" aria-label="PHP server">
+            <option value="cgi">PHP CGI</option>
+            <option id="apache-option" value="apache">Apache + CGI</option>
+          </select>
           <button id="php-toggle" class="primary" disabled>เริ่ม</button>
           <button id="php-open" disabled data-i18n="openBrowser">เปิดในเบราว์เซอร์</button>
         </section>

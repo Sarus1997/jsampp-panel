@@ -1,3 +1,4 @@
+import { clearSqlTabs } from './components/sql-tabs.js';
 import { S, enc, currentDb, currentTable, parseHash, pushRecent } from './core/state.js';
 import { t } from './core/i18n.js';
 import { $, el, fmtBytes, fmtNum, guard, icon } from './core/dom.js';
@@ -13,7 +14,6 @@ let routeSeq = 0;
 let routing = false;
 // Keep only recent view state in this authenticated tab. Never cache result rows.
 const tableViews = new Map();
-const sqlDrafts = new Map();
 function remember(map,key,value) {
   map.delete(key);
   map.set(key,value);
@@ -22,7 +22,8 @@ function remember(map,key,value) {
 
 function showLoginScreen() {
   tableViews.clear();
-  sqlDrafts.clear();
+  clearSqlTabs();
+  document.querySelector('.object-menu')?.remove();
   S.key = S.draft = S.pendingFilter = S.pendingQ = null;
   routing = false;
   clearInterval(S.timer);
@@ -40,12 +41,6 @@ export function renderMain() {
   clearInterval(S.timer);
   S.timer = null;
   const main = $('#main');
-  const previous = main.querySelector('textarea.sql[data-draft-key]');
-  if (previous) {
-    sqlDrafts.delete(previous.dataset.draftKey);
-    if (previous.value.length <= 200000) remember(sqlDrafts,previous.dataset.draftKey,previous.value);
-  }
-  if (S.tab==='sql' && S.draft == null) S.draft=sqlDrafts.get(S.key) ?? null;
   main.replaceChildren();
   main.inert = false;
   main.setAttribute('aria-busy','false');

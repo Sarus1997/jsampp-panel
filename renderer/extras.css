@@ -419,6 +419,7 @@ button.link-btn {
 }
 
 /* จัดคอลัมน์ของแถวบริการให้ตรงกัน */
+#php-open,
 #web-open,
 #maria-copy {
   width: 150px;
@@ -426,6 +427,21 @@ button.link-btn {
   padding-inline: 4px;
 }
 
+#php-engine, #node-toggle {
+  width: 124px;
+  flex: none;
+  font: inherit;
+  font-size: 12px;
+  padding-inline: 6px;
+}
+#php-engine {
+  height: 25px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--sep);
+  border-radius: 6px;
+}
+#php-toggle,
 #web-toggle,
 #maria-toggle {
   width: 64px;

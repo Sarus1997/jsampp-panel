@@ -1,3 +1,4 @@
+import { mountSqlTabs } from '../components/sql-tabs.js';
 import { S, enc, store } from '../core/state.js';
 import { KEYWORDS } from '../core/constants.js';
 import { t } from '../core/i18n.js';
@@ -22,8 +23,14 @@ export function joinSuggestions(fks, currentTable) {
 export const sqlViews = {
   async sql(box) {
     const initial = S.draft ?? (S.table ? `SELECT * FROM ${qi(S.table)} LIMIT 50;` : S.db ? 'SHOW TABLES;' : 'SHOW DATABASES;');
-    S.draft = null;
+    mountSqlTabs(box, initial, createEditor);
+  },
+};
+
+function createEditor(box, initial, changed) {
     const ta = el('textarea', { class: 'sql', 'data-draft-key': S.key, rows: 9, spellcheck: 'false', value: initial });
+    const sync = () => changed(ta.value);
+    ta.addEventListener('input',sync);
     const out = el('div', {});
     const maxRows = el('select', { value: '1000' }, [100, 1000, 5000, 20000].map((n) => el('option', { value: String(n) }, `${n} rows`)));
     const profileCb = el('input', { type: 'checkbox' });
@@ -40,8 +47,8 @@ export const sqlViews = {
     fillHist();
     fillMarks();
 
-    hist.addEventListener('change', () => { const h = store.get('history', [])[Number(hist.value)]; if (h) ta.value = h; hist.value = ''; });
-    marks.addEventListener('change', () => { const b = store.get('bookmarks', [])[Number(marks.value)]; if (b) ta.value = b.sql; marks.value = ''; });
+    hist.addEventListener('change', () => { const h = store.get('history', [])[Number(hist.value)]; if (h) ta.value = h; sync(); hist.value = ''; });
+    marks.addEventListener('change', () => { const b = store.get('bookmarks', [])[Number(marks.value)]; if (b) ta.value = b.sql; sync(); marks.value = ''; });
 
     const db = S.db;
     let running = false;
@@ -111,22 +118,22 @@ export const sqlViews = {
         colChips.replaceChildren(...st.columns.map((c) => el('button', {
           type: 'button',
           class: 'chip',
-          onclick: () => { ta.setRangeText(qi(c.name), ta.selectionStart, ta.selectionEnd, 'end'); ta.focus(); },
+          onclick: () => { ta.setRangeText(qi(c.name), ta.selectionStart, ta.selectionEnd, 'end'); sync(); ta.focus(); },
         }, c.name)));
       }).catch(() => { });
     }
 
     put(box,
       el('div', { class: 'bar' }, el('span', { class: 'muted grow' }, S.db ? `DB: ${S.db}` : t('server')), hist, marks, maxRows),
-      el('div', { class: 'sql-chips' }, ...snippets.map(([lbl, code]) => el('button', { type: 'button', class: 'chip', onclick: () => { ta.value = code; ta.focus(); } }, lbl))),
+      el('div', { class: 'sql-chips' }, ...snippets.map(([lbl, code]) => el('button', { type: 'button', class: 'chip', onclick: () => { ta.value = code; sync(); ta.focus(); } }, lbl))),
       S.table ? colChips : null,
       ta,
       list,
       el('div', { class: 'bar' },
         el('button', { class: 'primary', onclick: run, title: document.documentElement.lang==='th'?'รันข้อความที่เลือก หรือทั้งชุดถ้าไม่ได้เลือก':'Run selection or all SQL if nothing is selected' }, `${t('run')} (Ctrl+Enter)`),
         el('button', { onclick: () => { const first = splitSqlStatements(ta.value).map(x => x.trim()).find(Boolean); if (first) execute('EXPLAIN ' + first, 'explain'); } }, 'EXPLAIN'),
-        el('button', { onclick: () => { ta.value = formatSqlText(ta.value); } }, 'Format'),
-        el('button', { onclick: () => { ta.value = ''; ta.focus(); } }, t('clear')),
+        el('button', { onclick: () => { ta.value = formatSqlText(ta.value); sync(); } }, 'Format'),
+        el('button', { onclick: () => { ta.value = ''; sync(); ta.focus(); } }, t('clear')),
         el('label', {}, profileCb, ' Profiling'),
         el('button', {
           onclick: () => {
@@ -139,5 +146,4 @@ export const sqlViews = {
           },
         }, '★ Bookmark')),
       out);
-  },
-};
+}

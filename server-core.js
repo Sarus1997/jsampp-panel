@@ -155,7 +155,7 @@ function proxyRequest(req, res, targetUrl, prefix) {
   req.pipe(preq);
 }
 
-function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl = null, projects = null, tlsOptions = null, phpOnly = false }) {
+function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl = null, projects = null, tlsOptions = null, phpOnly = false, nodeOnly = false, listenPort = port }) {
   root = fs.realpathSync(root);
   const blocked = rel => rel.split(/[\\/]/).some(seg => (seg.startsWith('.') && seg !== '.well-known') || /^(node_modules|package(?:-lock)?\.json|npm-shrinkwrap\.json|jsadmin\.json|jsampp-project\.json(?:\..*)?|.*\.(?:pem|key|sqlite|sql|log))$/i.test(seg));
   const checked = file => { try { return safePath(root, path.relative(root, file)); } catch { return null; } };
@@ -297,6 +297,7 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
       let ancestor = target; while (!fs.existsSync(ancestor) && ancestor !== root) ancestor = path.dirname(ancestor);
       if (!checked(ancestor)) { res.statusCode = 403; return res.end('Forbidden'); }
       const { cfg, dir: cfgDir, prefix } = findConfig(target);
+      if (nodeOnly && cfg.mode === 'php') { res.statusCode = 404; return res.end('PHP disabled'); }
       if (phpOnly && rel === '/' && cfg.mode !== 'php') return phpHome(res);
       if (phpOnly && (cfg.mode !== 'php' || cfg.proxy)) { res.statusCode = 404; return res.end('Not found'); }
       if (path.basename(target) === 'jsadmin.json') { res.statusCode = 404; return res.end('404 Not Found'); }
@@ -310,6 +311,14 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
       const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
       const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
       let found = null;
+      // Relative links and Location headers need the PHP directory as their base.
+      if (cfg.mode === 'php' && isDir(target) && !url.pathname.endsWith('/')) {
+        res.writeHead(307, { Location: url.pathname.replace(/^\/+/, '/') + '/' + url.search });
+        return res.end();
+      }
+      if (cfg.mode === 'php' && /(?:^config\.(?:ai|secrets|defaults)\.php|\.(?:bak|lock|ini)$)/i.test(path.basename(target))) {
+        res.statusCode = 404; return res.end('Not found');
+      }
       if (isDir(target)) found = (cfg.mode === 'php' ? ['index.php', 'index.html'] : isStatic ? ['index.html'] : INDEXES).map((f) => path.join(target, f)).find(isFile) || null;
       else if (isFile(target)) found = target;
       else if (isStatic && isFile(target + '.html')) found = target + '.html'; // /about -> about.html
@@ -324,7 +333,7 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
 
       const ext = path.extname(found).toLowerCase();
       if (phpSource(found)) {
-        if (cfg.mode === 'php' && ext === '.php' && inside(cfgDir, found)) return await servePhp(req, res, found, root, url, log);
+        if (cfg.mode === 'php' && ext === '.php' && inside(cfgDir, found)) return await servePhp(req, res, found, root, url, log, port);
         res.statusCode = 404; return res.end('Not found');
       }
       const asAsset = isStatic || cfg.mode === 'php' || ASSET_DEST.has(req.headers['sec-fetch-dest'] || '');
@@ -366,7 +375,7 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
       if (target !== root && !target.startsWith(root + path.sep)) return socket.destroy();
       let ancestor = target; while (!fs.existsSync(ancestor) && ancestor !== root) ancestor = path.dirname(ancestor); if (!checked(ancestor)) return socket.destroy();
       const { cfg, prefix } = managed ? { cfg: { proxy: managed.proxy }, prefix: managed.strip ?? managed.prefix } : findConfig(target);
-      if (!cfg.proxy) return socket.destroy();
+      if (!cfg.proxy || (nodeOnly && cfg.mode === 'php')) return socket.destroy();
       const t = new URL(cfg.proxy);
       if (!['http:', 'https:'].includes(t.protocol) || adminUrl && Number(t.port || (t.protocol === 'https:' ? 443 : 80)) === Number(new URL(adminUrl).port)) return socket.destroy();
       const upstreamPort = Number(t.port) || (t.protocol === 'https:' ? 443 : 80);
@@ -387,10 +396,11 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
   });
 
   return {
+    get boundPort() { return server.address()?.port; },
     setSecureContext: options => server.setSecureContext({ key: options.key, cert: options.cert }),
     start: () => new Promise((resolve, reject) => {
       server.once('error', reject);
-      server.listen(port, '127.0.0.1', () => { server.removeListener('error', reject); resolve(); });
+      server.listen(listenPort, '127.0.0.1', () => { server.removeListener('error', reject); resolve(); });
     }),
     stop: () => new Promise((resolve) => {
       server.close(() => resolve());

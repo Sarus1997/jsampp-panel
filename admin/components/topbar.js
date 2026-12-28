@@ -1,3 +1,4 @@
+import { sidebarToggle } from './side-actions.js';
 import { S, fontSizes, fontSize, store, applyPrefs, hashFor, effectiveTheme, skinMeta, themePreference, motionPreference, setTheme } from '../core/state.js';
 import {themePicker} from './theme-picker.js';
 import { lang, t } from '../core/i18n.js';
@@ -26,6 +27,7 @@ export function renderTopbar() {
   ] : [el('span', { class: 'cur' }, 'JSAMPP DB Studio')];
 
   const nodes = [
+    authed ? sidebarToggle() : null,
     el('div', { class: 'crumbs' }, crumbs),
     authed ? el('button', { class: 'sm', onclick: openCommandPalette, title: `${t('quick_find')} (Ctrl+K)` },
       icon('search', 13), ' ', t('quick_find'), ' ', el('span', { class: 'kbd' }, 'Ctrl+K')) : null,

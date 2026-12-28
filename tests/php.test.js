@@ -39,6 +39,11 @@ test('PHP is opt-in and accepts forms', async t => {
   t.after(() => server.stop());
   const base = 'http://localhost:' + port;
   assert.equal((await fetch(base + '/private.php')).status, 404);
+  const redirect = await fetch(base + '/site?q=x', {redirect:'manual'});
+  assert.equal(redirect.status,307);
+  assert.equal(redirect.headers.get('location'),'/site/?q=x');
+  fs.writeFileSync(path.join(root,'site/config.secrets.php.lock'),'private');
+  assert.equal((await fetch(base + '/site/config.secrets.php.lock')).status,404);
   if (!findCgi()) return t.diagnostic('php-cgi missing, skipping form');
   const res = await fetch(base + '/site/?q=hello', {method:'POST', body:new URLSearchParams({name:'ไทย'})});
   assert.equal(res.status, 201);
@@ -74,4 +79,57 @@ test('PHP and Node run together and stop independently', {skip: !findCgi()}, asy
   assert.equal((await fetch('http://localhost:' + phpPort + '/node.js')).status, 404);
   await web.stop();
   assert.equal(await read(phpPort,'/shop/'), 'PHP/' + phpPort);
+});
+
+test('Node only, PHP and standalone DB Studio have independent routes', async t => {
+  const {createControlServer} = require('../lib/control-server');
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'jsampp-node-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  fs.mkdirSync(path.join(root,'shop'));
+  fs.writeFileSync(path.join(root,'shop/jsadmin.json'),'{"mode":"php"}');
+  fs.writeFileSync(path.join(root,'shop/index.php'),'<?php echo 123;');
+  fs.writeFileSync(path.join(root,'hello.js'),'echo("node ok")');
+  const ctrl = createControlServer({port:await freePort(),log(){},handleAdmin:({res})=>res.end('studio')});
+  await ctrl.start();
+  t.after(()=>ctrl.stop());
+  assert.equal(await (await fetch(ctrl.adminUrl)).text(),'studio');
+  assert.equal((await fetch(ctrl.url)).status,404);
+  ctrl.setPortal({});
+  assert.equal((await fetch(ctrl.url)).status,200);
+  for (const mode of [{nodeOnly:true},{phpOnly:true}]) {
+    const port=await freePort();
+    const api=createJsServer({root,port,...mode,adminUrl:ctrl.adminUrl});
+    await api.start();
+    try {
+      const url='http://localhost:'+port;
+      assert.equal(await (await fetch(url+'/jsadmin/')).text(),'studio');
+      if(mode.nodeOnly){
+        assert.equal(await (await fetch(url+'/hello.js')).text(),'node ok');
+        assert.equal((await fetch(url+'/shop/')).status,404);
+        assert.equal((await fetch(url+'/shop/index.php')).status,404);
+      }
+    } finally { await api.stop(); }
+    ctrl.setPortal(null);
+    assert.equal(await (await fetch(ctrl.adminUrl)).text(),'studio');
+  }
+});
+
+const {findApache,apacheProxy}=require('../lib/apache');
+test('Apache frontend preserves PHP port and DB Studio redirect', {skip:!findApache()||!findCgi()},async t=>{
+  const port=await freePort();
+  const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'jsampp-apache-test-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  fs.writeFileSync(path.join(root,'jsadmin.json'),'{"mode":"php"}');
+  fs.writeFileSync(path.join(root,'index.php'),'<?php echo $_SERVER["SERVER_PORT"],":",$_POST["check"];');
+  const adminUrl='http://127.0.0.1:8081/jsadmin/';
+  const backend=createJsServer({port,listenPort:0,root,phpOnly:true,adminUrl});
+  const apache=apacheProxy(backend,port,assert.fail);
+  t.after(()=>apache.stop());
+  await apache.start();
+  const base='http://localhost:'+port;
+  const res=await fetch(base+'/',{method:'POST',body:new URLSearchParams({check:'ok'})});
+  assert.equal(await res.text(),port+':ok');
+  assert.equal((await fetch(base+'/jsadmin/',{redirect:'manual'})).headers.get('location'),adminUrl);
+  await apache.stop();
+  assert.equal(backend.boundPort,undefined);
 });

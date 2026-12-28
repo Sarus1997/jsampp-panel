@@ -10,7 +10,7 @@ const E = {
   admin: { lamp: $('admin-lamp'), text: $('admin-text'), open: $('admin-open') },
   startAll: $('start-all'), stopAll: $('stop-all'),
 };
-let S = null;
+let S = null, selectedEngine = null;
 const busy = new Set();
 
 /* ---------- ข้อความแจ้งเตือนชั่วคราว (toast แบบ macOS) ---------- */
@@ -49,6 +49,9 @@ function render(s) {
   E.web.text.textContent = webTxt;
   if (!E.web.port.matches(':focus') || web.running) E.web.port.value = web.port;
   E.web.port.disabled = web.running || webBusy;
+  $('web-title').textContent = T(web.nodeOnly ? 'nodeTitle' : 'webTitle');
+  $('node-toggle').disabled = webBusy || web.running;
+  $('node-toggle').hidden = web.running;
   E.web.toggle.disabled = webBusy;
   E.web.toggle.textContent = web.running ? T('btnStop') : T('btnStart');
   E.web.toggle.classList.toggle('stop', web.running);
@@ -56,6 +59,10 @@ function render(s) {
   E.root.textContent = '\u200E' + web.root + '\u200E'; E.root.title = web.root;   // LRM กันเครื่องหมาย \ / ไปอยู่ผิดฝั่งเมื่อข้อความตัดจากด้านซ้าย
 
   const phpBusy = busy.has('php') || busy.has('all') || !!php.transition;
+  if (php.running || selectedEngine === null) selectedEngine = php.engine === 'apache' && php.apache ? 'apache' : 'cgi';
+  $('php-engine').value = selectedEngine;
+  $('php-engine').disabled = phpBusy || php.running;
+  $('apache-option').disabled = !php.apache;
   const phpTxt = php.transition === 'starting' ? T('stStarting') : php.transition === 'stopping' ? T('stStopping')
     : php.running ? T('stWebRun', { url: 'http://localhost:' + php.port }) + upText(php.since)
     : T(php.installed ? 'stStopped' : 'stNotInstalled');
@@ -81,13 +88,16 @@ function render(s) {
   E.maria.toggle.classList.toggle('stop', m.running);
   E.maria.toggle.disabled = !m.installed || mariaBusy || s.installing;
 
-  // DB Admin (ใช้ได้เมื่อเว็บและ MariaDB ทำงานทั้งคู่)
-  const adminOk = web.running && m.running && !webBusy && !mariaBusy;
-  const aTxt = adminOk ? T('stAdminOk', { url: `http://127.0.0.1:${web.adminPort}/jsadmin/` }) : T('stAdminNeed');
-  lamp(E.admin.lamp, adminOk, false, aTxt);
+  // DB Studio has its own local listener, independent of the web mode.
+  const ready = m.running && web.adminRunning;
+  const available = m.running || (m.installed && (web.running || php.running));
+  const locked = webBusy || phpBusy || mariaBusy || busy.has('admin') || s.installing;
+  const aTxt = ready ? T('stAdminOk', { url: 'http://127.0.0.1:' + web.adminPort + '/jsadmin/' })
+    : m.running ? T('adminReady') : !m.installed ? T('stNotInstalled') : available ? T('adminAuto') : T('stAdminNeed');
+  lamp(E.admin.lamp, ready, busy.has('admin'), aTxt);
   E.admin.text.textContent = aTxt;
-  E.admin.open.disabled = !adminOk;
-  $('admin-port').disabled=web.running || webBusy;
+  E.admin.open.disabled = !available || locked;
+  $('admin-port').disabled = web.adminRunning || web.running || php.running || locked;
   if(!$('admin-port').matches(':focus'))$('admin-port').value=web.adminPort;
 
   // เริ่ม/หยุดทั้งหมด
@@ -172,8 +182,10 @@ function wireToggle(key, btn, isRunning, start, stop) {
     }
   });
 }
+$('php-engine').addEventListener('change', () => { selectedEngine = $('php-engine').value; });
+wireToggle('web', $('node-toggle'), () => false, () => window.api.startWeb(E.web.port.value, 'node'));
 wireToggle('web', E.web.toggle, () => S.web.running, () => window.api.startWeb(E.web.port.value), () => window.api.stopWeb());
-wireToggle('php', E.php.toggle, () => S.php.running, () => window.api.startPhp(E.php.port.value), () => window.api.stopPhp());
+wireToggle('php', E.php.toggle, () => S.php.running, () => window.api.startPhp(E.php.port.value, selectedEngine), () => window.api.stopPhp());
 wireToggle('maria', E.maria.toggle, () => S.mariadb.running, () => window.api.startMaria(E.maria.port.value), () => window.api.stopMaria());
 
 async function runAll(start) {
@@ -187,7 +199,7 @@ async function runAll(start) {
     const jobs = [];
     if (start) {
       if (!S.web.running) jobs.push(window.api.startWeb(webPort));
-      if (S.php.installed && !S.php.running) jobs.push(window.api.startPhp(phpPort));
+      if (S.php.installed && !S.php.running) jobs.push(window.api.startPhp(phpPort, selectedEngine));
       if (S.mariadb.installed && !S.mariadb.running && !S.mariadb.starting) jobs.push(window.api.startMaria(mariaPort));
     } else {
       if (S.web.running) jobs.push(window.api.stopWeb());
@@ -208,7 +220,25 @@ E.stopAll.addEventListener('click', () => runAll(false));
 
 E.web.open.addEventListener('click', () => window.api.openBrowser());
 E.php.open.addEventListener('click', () => window.api.openPhp());
-E.admin.open.addEventListener('click', () => window.api.openDbAdmin());
+E.admin.open.addEventListener('click', async () => {
+  if (!S || E.admin.open.disabled || busy.has('admin')) return;
+  const port = E.maria.port.value;
+  busy.add('admin');
+  showError('');
+  render(S);
+  try {
+    if (!S.mariadb.running) {
+      const start = await window.api.startMaria(port);
+      if (!start.ok) return showError(start.error);
+    }
+    const result = await window.api.openDbAdmin();
+    if (result?.ok === false) showError(result.error);
+  } catch (e) { showError(e.message); }
+  finally {
+    busy.delete('admin');
+    render(await window.api.getState());
+  }
+});
 $('maria-copy').addEventListener('click', async () => { await window.api.copyMariaPassword(); showError(''); toast(T('copiedPass')); });
 $('open-folder').addEventListener('click', () => window.api.openFolder());
 $('choose').addEventListener('click', async () => render(await window.api.chooseFolder()));
