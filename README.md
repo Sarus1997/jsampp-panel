@@ -28,10 +28,15 @@ A local development stack. It is not meant for production or public hosting.
 | DB Admin | Opens DB Studio on the local control port, normally `http://127.0.0.1:8081/jsadmin/` |
 
 ## Quick start
+
+[PHP setup and demo](#run-a-php-project) · [Apache on Windows](#choose-apache-on-windows) · [PHP and MariaDB](#connect-a-php-site-to-mariadb) · [PHP troubleshooting](#troubleshoot-php)
+
 1. Install Node.js 18+.
 2. Double-click `Start-JSAMPP.bat` (Windows), `Start-JSAMPP.command` (macOS) or run `./start-JSAMPP.sh` (Linux). Or run `npm install` then `npm start`.
 3. Click **Install MariaDB** in the app (one-time download), or run `npm run setup` beforehand.
 4. Choose a service below. For database management alone, start MariaDB and click **Open DB Admin**.
+
+Windows extras: `Start-JSAMPP-Hidden.vbs` starts without a console window, and `Create-Desktop-Shortcut.bat` adds a desktop icon.
 
 ## Choose a server
 
@@ -46,15 +51,98 @@ Stop the main server before switching its mode. The separate PHP server can run 
 
 ## Run a PHP project
 
-1. On Windows, run `node scripts/setup-php.js "D:\path\to\php"` from the repository with an extracted PHP distribution. The script creates `runtime/php` without overwriting an existing runtime. Alternatively, set `JSAMPP_PHP_CGI` to the full executable path before starting the panel.
-2. Put a trusted project in `htdocs/my-site/`. Place `index.php` and a file named `jsadmin.json` containing `{"mode":"php"}` in that folder. Keep Node project descriptors in a different folder.
-3. Start PHP Server and visit `http://localhost:8082/my-site/`. In combined mode, use `http://localhost:8080/my-site/`. Substitute your configured ports.
-4. For a database-backed site, start MariaDB, import the project's SQL and migrations into a dedicated database, and configure the app with its own database user, host and port. Store credentials outside `htdocs`. Copying PHP files alone does not transfer a database or a private XAMPP configuration.
+For a quick check, start **PHP Server** and open [the PHP demo](http://localhost:8082/php-demo/). It shows the PHP version and whether PDO MySQL is loaded. If the demo is missing, copy [sample-htdocs/php-demo](sample-htdocs/php-demo) into the web folder shown in the panel. The demo works without MariaDB.
 
-**Apache + CGI on Windows** uses a separate Apache process to forward local requests to JSAMPP's PHP CGI server. It looks for `C:\xampp\apache\bin\httpd.exe` or the full path in `JSAMPP_HTTPD`. Select the engine while PHP Server is stopped. This mode does not load XAMPP's virtual hosts, mod_php or project `.htaccess` rules. PHP runs with your OS account's permissions.
+### Set up PHP CGI
 
+If the demo works, skip installation. On Windows, open PowerShell in the repository and run the following command with the folder containing an extracted PHP distribution.
 
-Windows extras: `Start-JSAMPP-Hidden.vbs` starts without a console window, and `Create-Desktop-Shortcut.bat` adds a desktop icon.
+```powershell
+node scripts/setup-php.js "D:\path\to\php"
+```
+
+The [setup script](scripts/setup-php.js) creates `runtime/php/` with PHP CLI, PHP CGI, extensions, a CA bundle and a new `php.ini`. It stops if that destination already exists. To check an existing installation, run these commands from the repository.
+
+```powershell
+.\runtime\php\php-cgi.exe -v
+.\runtime\php\php.exe -c .\runtime\php\php.ini -m | Select-String 'pdo_mysql|mysqli|curl|mbstring'
+```
+
+To use another installation, set `JSAMPP_PHP_CGI` to the full path of the CGI executable before starting the panel. On macOS and Linux, JSAMPP also searches for `php-cgi` on `PATH`. The server uses a sibling `php.ini` when present. After moving the generated Windows runtime, update `extension_dir`, `curl.cainfo` and `openssl.cafile` in that file.
+
+### Create a site
+
+Create a folder under the web root selected in the panel. Use one folder per site and keep Node project descriptors in a separate folder.
+
+```text
+htdocs/
+└── my-site/
+    ├── jsadmin.json
+    └── index.php
+```
+
+Save this as `htdocs/my-site/jsadmin.json` to enable PHP for the folder.
+
+```json
+{ "mode": "php" }
+```
+
+Save this as `htdocs/my-site/index.php`.
+
+```php
+<?php
+header('Content-Type: text/plain; charset=utf-8');
+echo 'PHP ', PHP_VERSION, PHP_EOL;
+echo 'PDO MySQL: ', extension_loaded('pdo_mysql') ? 'enabled' : 'disabled';
+```
+
+| Service | Address with default ports |
+|---|---|
+| PHP Server | [Browse PHP sites](http://localhost:8082/) or [open my-site](http://localhost:8082/my-site/) |
+| Node.js + PHP | [Open my-site on the main server](http://localhost:8080/my-site/) |
+| Node.js only | PHP projects return 404 on the main port. You can still run PHP Server separately. |
+
+Use the ports shown in your panel if you changed them. PHP projects serve JavaScript files as browser assets. Only run trusted PHP code because it executes with your OS account's permissions.
+
+### Choose Apache on Windows
+
+Stop **PHP Server**, select **Apache + CGI**, then click **Start**. JSAMPP looks for `C:\xampp\apache\bin\httpd.exe`. For another installation, launch the panel from the same PowerShell session where you set the path.
+
+```powershell
+$env:JSAMPP_HTTPD = 'D:\Apache24\bin\httpd.exe'
+npm start
+```
+
+JSAMPP starts a separate local Apache process with temporary configuration and forwards requests to its PHP CGI server. Both engines require PHP CGI. Apache mode does not load XAMPP's virtual hosts, `mod_php` or project `.htaccess` rules. Check projects that rely on URL rewriting or access restrictions before using them.
+
+### Connect a PHP site to MariaDB
+
+1. Start MariaDB in the panel. Opening a PHP URL alone does not start the database.
+2. Open **DB Admin**, create a database for the site and import its SQL export. Apply the project's migrations in order. Copying a folder from XAMPP leaves the database and external configuration files behind.
+3. Create a database user with the permissions the site needs. Keep credentials outside the web root and exclude private configuration files from version control. The website login, DB Studio login and MariaDB account are separate.
+4. Update your app's connection settings. For example, if the database is named `my_site`, use the following PDO connection in a file under `htdocs/my-site/`. The private file at `private/my-site.php` next to `htdocs/` must return a PHP array with `user` and `password` keys. Adjust the port if MariaDB uses a different one.
+
+```php
+<?php
+$config = require dirname(__DIR__, 2) . '/private/my-site.php';
+$pdo = new PDO(
+    'mysql:host=127.0.0.1;port=3306;dbname=my_site;charset=utf8mb4',
+    $config['user'],
+    $config['password'],
+    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+);
+```
+
+### Troubleshoot PHP
+
+| Symptom | Check |
+|---|---|
+| PHP Server is unavailable | Verify the path to `php-cgi` and restart the panel after changing environment variables. |
+| The project is missing or returns 404 | Check the selected web folder, `jsadmin.json`, `index.php` and the server mode. Try the site URL with a trailing slash. |
+| Apache fails to start | Check the executable path, the selected port and the panel log. Try **PHP CGI** to test the site independently of Apache. |
+| PDO reports “could not find driver” | Confirm that the demo reports PDO MySQL as enabled. Check the CGI runtime's `php.ini` and extension directory. |
+| The database connection fails | Verify the MariaDB port, database name and application user's grants. Check for hard-coded paths to the old XAMPP configuration. |
+| Uploads fail or PHP returns 502/504 | Check the panel log and `php.ini`. The CGI bridge limits request bodies to 16 MiB, output to 32 MiB and execution to 30 seconds. PHP settings may impose lower limits. |
 
 ## Where your projects live
 **Data location:** when run from the program folder (`Start-JSAMPP.bat` or `npm start`), `htdocs/` and `mariadb/` live inside it, and JSAMPP leaves existing data in place. Check the selected web folder before copying projects. Setup.exe installs keep using `Documents/JSAdmin`.
@@ -66,6 +154,7 @@ Managed npm/static projects use the Project Portal, usually with their own `.loc
 | `jsadmin.json` | Behaviour |
 |---|---|
 | none | Scripts run on each request |
+| `{ "mode": "php" }` | Runs PHP files through CGI. See [Run a PHP project](#run-a-php-project). |
 | `{ "mode": "static" }` | Files are served as is; `/about` opens `about.html` |
 | `{ "mode": "static", "spa": true }` | Unknown routes return `index.html` (React, Vue, Svelte) |
 | `{ "proxy": "http://localhost:3000" }` | Forwards to your own server, including WebSocket/HMR. Add `"keepPrefix": true` to keep the folder name in the path |
