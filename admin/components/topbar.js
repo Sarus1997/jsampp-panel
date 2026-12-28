@@ -1,5 +1,5 @@
-import { S, fontSizes, fontSize, store, applyPrefs, hashFor, effectiveTheme, skinMeta, themePreference, motionPreference, setTheme, setSkin, preferredSkin } from '../core/state.js';
-import { SKINS } from '../core/skins.js';
+import { S, fontSizes, fontSize, store, applyPrefs, hashFor, effectiveTheme, skinMeta, themePreference, motionPreference, setTheme } from '../core/state.js';
+import {themePicker} from './theme-picker.js';
 import { lang, t } from '../core/i18n.js';
 import { $, el, icon, toast, dialog } from '../core/dom.js';
 import { goTab, renderMain, renderSide, route } from '../core/nav.js';
@@ -94,19 +94,15 @@ function openAppearance() {
   const L = (th, en) => lang() === 'th' ? th : en;
   const active = el('p', { class: 'muted', role: 'status' });
   const preview = () => { active.textContent = L('ธีมที่แสดง: ', 'Active theme: ') + skinMeta().id + ' · ' + effectiveTheme(); renderTopbar(); };
-  const skins = el('select', {
-    value: preferredSkin().id, 'aria-label': L('ธีม', 'Theme'),
-    onchange: e => { setSkin(e.target.value); preview(); }
-  },
-    SKINS.map(s => el('option', { value: s.id }, lang() === 'th' ? s.th : s.en)));
+  const picker=themePicker(preview);
   const motion = el('select', {
     value: motionPreference(), 'aria-label': L('แอนิเมชัน', 'Motion'),
     onchange: e => { store.set('motion', e.target.value); applyPrefs(); }
   },
     [['full', 'ลื่นไหล', 'Full'], ['calm', 'ลดการเคลื่อนไหว', 'Reduced'], ['off', 'ปิด', 'Off']].map(([v, th, en]) => el('option', { value: v }, L(th, en))));
-  const reset = el('button', { onclick: () => { store.set('skin', 'macos'); setTheme('light'); store.set('motion', 'full'); applyPrefs(); skins.value = 'macos'; motion.value = 'full'; preview(); } }, L('คืนค่า macOS Light', 'Reset to macOS Light'));
+  const reset = el('button', { onclick: () => { store.set('skin', 'macos'); setTheme('light'); store.set('motion', 'full'); applyPrefs(); picker.refresh(); motion.value = 'full'; preview(); } }, L('คืนค่า macOS Light', 'Reset to macOS Light'));
   const dlg = dialog(L('รูปลักษณ์', 'Appearance'), el('div', { class: 'appearance-form' },
-    el('label', {}, L('ธีม', 'Theme'), skins), active, el('label', {}, L('แอนิเมชัน', 'Motion'), motion)), [reset]);
+    picker.panel, active, el('label', {}, L('แอนิเมชัน', 'Motion'), motion)), [reset]);
   preview();
   dlg.addEventListener('close', () => $('#topbar .appearance-settings')?.focus());
 }

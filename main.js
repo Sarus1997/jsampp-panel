@@ -39,6 +39,8 @@ if (smokeRoot) {
   app.setPath("userData", u);
 }
 const { createJsServer } = require("./server-core");
+const { findCgi } = require("./lib/php");
+let phpServer = null, phpSince = null, phpTransition = null;
 const { Projects } = require("./lib/projects");
 const { PanelServices } = require("./lib/panel-services");
 const { ProjectStorage } = require("./lib/project-storage");
@@ -88,6 +90,7 @@ let updateInfo = null; // { version, series } เมื่อมีเวอร�
 
 const settings = {
   port: 8080,
+  phpPort: 8082,
   adminPort: 8081,
   root: null,
   dataRoot: null,
@@ -164,6 +167,10 @@ function state() {
   const sup = supported();
   return {
     appVersion: app.getVersion(),
+    php: {
+      running: !!phpServer, port: settings.phpPort, since: phpSince,
+      transition: phpTransition, installed: !!findCgi(),
+    },
     web: {
       running: !!server,
       transition: webTransition,
@@ -187,7 +194,7 @@ function state() {
   };
 }
 function pushStatus() {
-  panelServices?.power(!quitting && (!!server || maria?.running || maria?.starting));
+  panelServices?.power(!quitting && (!!server || !!phpServer || maria?.running || maria?.starting));
   send("status", state());
 }
 const fail = (e) => {
@@ -211,7 +218,7 @@ async function startServer(port) {
     !Number.isInteger(adminPort) ||
     adminPort < 1024 ||
     adminPort > 65535 ||
-    port === adminPort
+    port === adminPort || (phpServer && port === settings.phpPort)
   )
     return fail(new Error("Invalid or conflicting web/admin ports"));
   webTransition = "starting";
@@ -331,7 +338,60 @@ async function stopServer() {
   }
 }
 
+async function startPhp(value) {
+  if (phpTransition || maintaining || cleaningStorage || quitting) return { ok: false, error: "Server is busy" };
+  if (phpServer) return { ok: true };
+  const port = Number(value);
+  if (!findCgi()) return fail(Error("PHP CGI unavailable"));
+  if (!Number.isInteger(port) || port < 1024 || port > 65535 ||
+      [settings.port, settings.adminPort, maria.port].map(Number).includes(port))
+    return fail(Error("Select a different PHP port (1024–65535)"));
+  phpTransition = "starting";
+  const previousPort = settings.phpPort;
+  let candidate;
+  try {
+    pushStatus();
+    candidate = createJsServer({ root: settings.root, port, phpOnly: true,
+      log: (level, message) => log(level, "PHP · " + message) });
+    await candidate.start();
+    settings.phpPort = port;
+    saveSettings();
+    phpServer = candidate;
+    phpSince = Date.now();
+    log("info", "PHP: http://localhost:" + port + "/");
+    return { ok: true };
+  } catch (e) {
+    settings.phpPort = previousPort;
+    await candidate?.stop();
+    phpServer = phpSince = null;
+    return fail(e);
+  } finally {
+    phpTransition = null;
+    pushStatus();
+  }
+}
+async function stopPhp() {
+  if (phpTransition) return { ok: false, error: "PHP server is busy" };
+  if (!phpServer) return { ok: true };
+  phpTransition = "stopping";
+  try {
+    pushStatus();
+    await phpServer.stop();
+    phpServer = phpSince = null;
+    log("info", "หยุด PHP Server แล้ว");
+    return { ok: true };
+  } finally {
+    phpTransition = null;
+    pushStatus();
+  }
+}
+
 /* ---------- IPC ---------- */
+ipcMain.handle("php:start", (_e, port) => startPhp(port));
+ipcMain.handle("php:stop", () => stopPhp());
+ipcMain.handle("php:open", () => {
+  if (phpServer) return shell.openExternal("http://localhost:" + settings.phpPort + "/");
+});
 ipcMain.handle("state:get", () => state());
 ipcMain.handle("services:get", () => panelServices.status());
 ipcMain.handle("services:set", (_e, key, value) => {
@@ -401,7 +461,7 @@ ipcMain.handle("admin:port", (_e, value) => {
     !Number.isInteger(n) ||
     n < 1024 ||
     n > 65535 ||
-    n === settings.port
+    n === settings.port || (phpServer && n === settings.phpPort)
   )
     return {
       ok: false,
@@ -418,7 +478,7 @@ ipcMain.handle("root:choose", async () => {
     defaultPath: settings.root,
   });
   if (r.canceled || !r.filePaths[0]) return state();
-  if (maintaining || webTransition || cleaningStorage) return state();
+  if (maintaining || webTransition || phpTransition || cleaningStorage) return state();
   try {
     assertWebRoot(r.filePaths[0], settings.dataRoot, installedRoot(), [
       app.getPath("userData"),
@@ -428,11 +488,14 @@ ipcMain.handle("root:choose", async () => {
     return state();
   }
   const was = !!server;
+  const hadPhp = !!phpServer;
+  if (hadPhp) await stopPhp();
   if (was) await stopServer();
   settings.root = r.filePaths[0];
   saveSettings();
   log("info", `เปลี่ยนโฟลเดอร์เว็บเป็น ${settings.root}`);
   if (was) await startServer(settings.port);
+  if (hadPhp) await startPhp(settings.phpPort);
   pushStatus();
   return state();
 });
@@ -1019,13 +1082,25 @@ app.whenReady().then(() => {
         const wp = await getPort();
         const result = await startServer(wp);
         if (!result.ok) throw Error(result.error);
+        if (findCgi()) {
+          const phpPort = await getPort();
+          const phpStart = await win.webContents.executeJavaScript("window.api.startPhp(" + phpPort + ")");
+          if (!phpStart.ok) throw Error(phpStart.error);
+          await Promise.all([wp, phpPort].map(async port => {
+            const response = await fetch("http://localhost:" + port + "/php-demo/");
+            if (!response.ok || !/PHP \d+\.\d+/.test(await response.text()))
+              throw Error("PHP demo failed on " + port);
+          }));
+          const stopped = await win.webContents.executeJavaScript("window.api.stopPhp()");
+          if (!stopped.ok || phpServer || !server) throw Error("PHP stop affected web server");
+        }
         const serviceCheck = await win.webContents.executeJavaScript(`(async () => {
           document.getElementById("settings-btn").click();
           const count = document.querySelectorAll("[data-service-option]").length;
           const enabled = await window.api.services.set("preventSleep", true);
           const disabled = await window.api.services.set("preventSleep", false);
           document.getElementById("settings-dialog").close();
-          return count === 6 && enabled.awake && !disabled.awake;
+          return count === 7 && enabled.awake && !disabled.awake;
         })()`);
         if (!serviceCheck) throw Error("Service preferences or power blocker failed");
         if (process.platform === "win32") {
@@ -1111,6 +1186,7 @@ app.whenReady().then(() => {
       try { await maria.start(); } catch (e) { fail(e); }
     }
     if (!quitting && panelServices.prefs.web) await startServer(settings.port);
+    if (!quitting && panelServices.prefs.php) await startPhp(settings.phpPort);
   })().catch(fail);
   // Application updates are informational only: no unattended execution of downloaded code.
   if (app.isPackaged)
@@ -1152,6 +1228,7 @@ app.on("before-quit", (e) => {
   quitting = true;
   Promise.allSettled([
     stopServer(),
+    stopPhp(),
     (async () => {
       await backup?.stop();
       await maria?.stop();

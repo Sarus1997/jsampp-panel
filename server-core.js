@@ -16,6 +16,8 @@ const EXEC_EXT = ['.js', '.jhtml', ...Object.keys(MODERN)];
 const INDEXES = ['index.js', 'index.ts', 'index.tsx', 'index.jsx', 'index.mjs', 'index.jhtml', 'index.html'];
 const RESOLVE_EXT = ['.ts', '.tsx', '.jsx', '.mjs', '.mts', '.js', '.json'];
 const MIME = require('./lib/mime');
+const { servePhp } = require('./lib/php');
+const phpSource = file => /\.(?:php\d*|phtml|phps|phar|inc)(?:[. :~]|$)/i.test(path.basename(file));
 // ถ้าเบราว์เซอร์ขอไฟล์ในฐานะ <script>/Worker ให้ส่งซอร์สไปตรงๆ ไม่รันบนเซิร์ฟเวอร์
 const ASSET_DEST = new Set(['script', 'worker', 'sharedworker', 'serviceworker', 'audioworklet', 'paintworklet']);
 
@@ -153,7 +155,7 @@ function proxyRequest(req, res, targetUrl, prefix) {
   req.pipe(preq);
 }
 
-function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl = null, projects = null, tlsOptions = null }) {
+function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl = null, projects = null, tlsOptions = null, phpOnly = false }) {
   root = fs.realpathSync(root);
   const blocked = rel => rel.split(/[\\/]/).some(seg => (seg.startsWith('.') && seg !== '.well-known') || /^(node_modules|package(?:-lock)?\.json|npm-shrinkwrap\.json|jsadmin\.json|jsampp-project\.json(?:\..*)?|.*\.(?:pem|key|sqlite|sql|log))$/i.test(seg));
   const checked = file => { try { return safePath(root, path.relative(root, file)); } catch { return null; } };
@@ -230,6 +232,26 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
     return { cfg: {}, dir: root, prefix: '' };
   }
 
+  function phpHome(res) {
+    const sites = [];
+    for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+      if (!entry.isDirectory() || blocked(entry.name)) continue;
+      const file = checked(path.join(root, entry.name, 'jsadmin.json'));
+      if (!file) continue;
+      try {
+        const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (cfg.mode === 'php' && !cfg.proxy)
+          sites.push('<li><a href="/' + encodeURIComponent(entry.name) + '/">' + escapeHtml(entry.name) + '</a></li>');
+      } catch { /* Ignore unreadable or incomplete project configs. */ }
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" });
+    res.end('<!doctype html><meta charset="utf-8"><title>JSAMPP · PHP</title>' +
+      '<style>body{font:17px/1.8 system-ui;max-width:44rem;margin:8vh auto;padding:0 5%;color:#1e3150}a{color:#364ac4}code{background:#eff2fb;padding:.25em}</style>' +
+      '<h1>JSAMPP · PHP</h1><ul>' + sites.join('') + '</ul>' +
+      '<p>เพิ่ม <code>index.php</code> และ <code>jsadmin.json</code> ที่มี <code>{"mode":"php"}</code> ในโฟลเดอร์โปรเจกต์</p>');
+  }
+
   const scheme = tlsOptions ? 'https' : 'http';
   const handler = async (req, res) => {
     const t0 = Date.now();
@@ -254,7 +276,7 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
       if (url.hostname === '127.0.0.1' || url.hostname === '[::1]') { res.writeHead(307, { Location: `${scheme}://localhost:${port}${url.pathname}${url.search}` }); return res.end(); }
       const rel = decodeURIComponent(url.pathname);
       if (blocked(rel) || rel.includes('\\') || rel.includes('\0')) { res.statusCode = 404; return res.end('Not found'); }
-      const managed = projects?.route(url.hostname, pathname, scheme, port);
+      const managed = !phpOnly && projects?.route(url.hostname, pathname, scheme, port);
       if (managed) {
         if (managed.redirect) { res.writeHead(302, { Location: managed.redirect + url.search }); return res.end(); }
         if (managed.error) { res.statusCode = 503; return res.end('Project unavailable (503). Open JSAMPP Panel > Project Portal, start the project and wait until Ready. If startup failed, use the Logs button on its project card.'); }
@@ -264,7 +286,7 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
           const requested = decodeURIComponent(managed.sub); let file;
           try { file = safePath(managed.staticRoot, '.' + requested); if (fs.statSync(file).isDirectory()) file = safePath(managed.staticRoot, path.relative(managed.staticRoot, path.join(file, 'index.html'))); } catch { }
           if ((!file || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) && managed.spa && !path.extname(requested) && /text\/html/.test(req.headers.accept || '')) { file = safePath(managed.staticRoot, 'index.html'); }
-          if (!file || !fs.statSync(file, { throwIfNoEntry: false })?.isFile() || blocked(path.relative(managed.staticRoot, file))) { res.statusCode = 404; return res.end('Not found'); }
+          if (!file || !fs.statSync(file, { throwIfNoEntry: false })?.isFile() || phpSource(file) || blocked(path.relative(managed.staticRoot, file))) { res.statusCode = 404; return res.end('Not found'); }
           res.setHeader('Content-Type', MIME[path.extname(file).toLowerCase()] || 'application/octet-stream'); if (req.method === 'HEAD') return res.end(); return fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
         }
       }
@@ -275,6 +297,8 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
       let ancestor = target; while (!fs.existsSync(ancestor) && ancestor !== root) ancestor = path.dirname(ancestor);
       if (!checked(ancestor)) { res.statusCode = 403; return res.end('Forbidden'); }
       const { cfg, dir: cfgDir, prefix } = findConfig(target);
+      if (phpOnly && rel === '/' && cfg.mode !== 'php') return phpHome(res);
+      if (phpOnly && (cfg.mode !== 'php' || cfg.proxy)) { res.statusCode = 404; return res.end('Not found'); }
       if (path.basename(target) === 'jsadmin.json') { res.statusCode = 404; return res.end('404 Not Found'); }
       if (cfg.proxy) { const t = new URL(cfg.proxy); if (!['http:', 'https:'].includes(t.protocol) || adminUrl && Number(t.port || (t.protocol === 'https:' ? 443 : 80)) === Number(new URL(adminUrl).port)) { res.statusCode = 403; return res.end('Forbidden upstream'); } return proxyRequest(req, res, cfg.proxy, cfg.keepPrefix ? '' : prefix); }
       // ไฟล์/โฟลเดอร์ที่ขึ้นต้นด้วยจุด (.env, .git, .htaccess …) มักเก็บความลับ — ไม่เสิร์ฟ (เปิดได้ด้วย "allowDotfiles": true ใน jsadmin.json)
@@ -286,7 +310,7 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
       const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
       const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
       let found = null;
-      if (isDir(target)) found = (isStatic ? ['index.html'] : INDEXES).map((f) => path.join(target, f)).find(isFile) || null;
+      if (isDir(target)) found = (cfg.mode === 'php' ? ['index.php', 'index.html'] : isStatic ? ['index.html'] : INDEXES).map((f) => path.join(target, f)).find(isFile) || null;
       else if (isFile(target)) found = target;
       else if (isStatic && isFile(target + '.html')) found = target + '.html'; // /about -> about.html
       // SPA fallback: เส้นทางที่ไม่มีไฟล์จริงและไม่มีนามสกุล -> ส่ง index.html
@@ -299,7 +323,11 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
       if (!found) { res.statusCode = 404; return res.end('404 Not Found'); }
 
       const ext = path.extname(found).toLowerCase();
-      const asAsset = isStatic || ASSET_DEST.has(req.headers['sec-fetch-dest'] || '');
+      if (phpSource(found)) {
+        if (cfg.mode === 'php' && ext === '.php' && inside(cfgDir, found)) return await servePhp(req, res, found, root, url, log);
+        res.statusCode = 404; return res.end('Not found');
+      }
+      const asAsset = isStatic || cfg.mode === 'php' || ASSET_DEST.has(req.headers['sec-fetch-dest'] || '');
       if (EXEC_EXT.includes(ext) && !asAsset) {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         const output = await runScript(found, req, res, url);
@@ -324,6 +352,7 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
   const wsSockets = new Set(); // ซ็อกเก็ต WebSocket ที่ http.closeAllConnections() ไม่ปิดให้
   // WebSocket (เช่น HMR ของ Vite) ผ่านโฟลเดอร์ที่ตั้ง proxy
   server.on('upgrade', (req, socket, head) => {
+    if (phpOnly) return socket.destroy();
     try {
       if (!localHost(req.headers.host)) return socket.destroy();
       const u = new URL(req.url, `http://${req.headers.host}`);

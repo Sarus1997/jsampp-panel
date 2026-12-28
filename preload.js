@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('api', {
   services: { get: call('services:get'), set: call('services:set'), logs: call('services:logs') },
   storage: { scan: call('storage:scan'), clean: call('storage:clean') },
   startWeb: call('server:start'), stopWeb: call('server:stop'),
+  startPhp: call('php:start'), stopPhp: call('php:stop'), openPhp: call('php:open'),
   chooseFolder: call('root:choose'), openBrowser: call('open:browser'), openFolder: call('open:folder'),
   install: call('install:run'),
   startMaria: call('mariadb:start'), stopMaria: call('mariadb:stop'), copyMariaPassword: call('mariadb:copy'),

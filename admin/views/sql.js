@@ -7,11 +7,23 @@ import { formatSqlText, qi, splitSqlStatements } from '../core/sql-utils.js';
 import { showResults } from '../components/data-table.js';
 import { attachAutocomplete } from '../components/sql-autocomplete.js';
 
+// Group composite foreign keys as in DB Studio's desktop editor.
+export function joinSuggestions(fks, currentTable) {
+  const joins = new Map();
+  for (const f of fks || []) {
+    if (f.t === f.refTable || (currentTable && f.t !== currentTable && f.refTable !== currentTable)) continue;
+    const key = JSON.stringify([f.t, f.name]);
+    if (!joins.has(key)) joins.set(key, {target: f.refTable === currentTable ? f.t : f.refTable, on: []});
+    joins.get(key).on.push(qi(f.t)+'.'+qi(f.col)+' = '+qi(f.refTable)+'.'+qi(f.refCol));
+  }
+  return Array.from(joins.values(), ({target,on}) => ({kind:'FK', text:'JOIN '+qi(target)+' ON '+on.join(' AND ')}));
+}
+
 export const sqlViews = {
   async sql(box) {
-    const initial = S.draft || (S.table ? `SELECT * FROM ${qi(S.table)} LIMIT 50;` : S.db ? 'SHOW TABLES;' : 'SHOW DATABASES;');
+    const initial = S.draft ?? (S.table ? `SELECT * FROM ${qi(S.table)} LIMIT 50;` : S.db ? 'SHOW TABLES;' : 'SHOW DATABASES;');
     S.draft = null;
-    const ta = el('textarea', { class: 'sql', rows: 9, spellcheck: 'false', value: initial });
+    const ta = el('textarea', { class: 'sql', 'data-draft-key': S.key, rows: 9, spellcheck: 'false', value: initial });
     const out = el('div', {});
     const maxRows = el('select', { value: '1000' }, [100, 1000, 5000, 20000].map((n) => el('option', { value: String(n) }, `${n} rows`)));
     const profileCb = el('input', { type: 'checkbox' });
@@ -57,7 +69,7 @@ export const sqlViews = {
       } finally { running = false; }
     };
 
-    const run = () => execute(ta.value);
+    const run = () => execute(ta.selectionStart === ta.selectionEnd ? ta.value : ta.value.slice(ta.selectionStart,ta.selectionEnd));
     ta.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
     });
@@ -67,6 +79,7 @@ export const sqlViews = {
       const w = KEYWORDS.map((text) => ({ text, kind: 'SQL' }));
       const sc = S.schema;
       if (sc?.tables) {
+        w.unshift(...joinSuggestions(sc.fks, S.table));
         for (const [tb, info] of Object.entries(sc.tables)) {
           w.push({ text: tb, kind: info.type });
           for (const c of info.columns) w.push({ text: c.name, kind: tb });
@@ -110,8 +123,8 @@ export const sqlViews = {
       ta,
       list,
       el('div', { class: 'bar' },
-        el('button', { class: 'primary', onclick: run }, `${t('run')} (Ctrl+Enter)`),
-        el('button', { onclick: () => { const first = ta.value.split(';').map((x) => x.trim()).find(Boolean); if (first) execute('EXPLAIN ' + first, 'explain'); } }, 'EXPLAIN'),
+        el('button', { class: 'primary', onclick: run, title: document.documentElement.lang==='th'?'รันข้อความที่เลือก หรือทั้งชุดถ้าไม่ได้เลือก':'Run selection or all SQL if nothing is selected' }, `${t('run')} (Ctrl+Enter)`),
+        el('button', { onclick: () => { const first = splitSqlStatements(ta.value).map(x => x.trim()).find(Boolean); if (first) execute('EXPLAIN ' + first, 'explain'); } }, 'EXPLAIN'),
         el('button', { onclick: () => { ta.value = formatSqlText(ta.value); } }, 'Format'),
         el('button', { onclick: () => { ta.value = ''; ta.focus(); } }, t('clear')),
         el('label', {}, profileCb, ' Profiling'),

@@ -5,6 +5,7 @@ const E = {
   updateCard: $('update-card'), updateTitle: $('update-title'), updateDot: $('update-dot'),
   error: $('error'), root: $('root'), log: $('log'),
   web: { lamp: $('web-lamp'), text: $('web-text'), port: $('web-port'), toggle: $('web-toggle'), open: $('web-open') },
+  php: { lamp: $('php-lamp'), text: $('php-text'), port: $('php-port'), toggle: $('php-toggle'), open: $('php-open') },
   maria: { lamp: $('maria-lamp'), text: $('maria-text'), port: $('maria-port'), toggle: $('maria-toggle') },
   admin: { lamp: $('admin-lamp'), text: $('admin-text'), open: $('admin-open') },
   startAll: $('start-all'), stopAll: $('stop-all'),
@@ -37,7 +38,7 @@ const upText = (since) => (since ? ` · ${window.fmtUptime(Date.now() - since)}`
 function render(s) {
   $('about-version').textContent = s.appVersion || "";
   S = s;
-  const { web, mariadb: m } = s;
+  const { web, php, mariadb: m } = s;
   const webBusy = busy.has('web') || busy.has('all') || !!web.transition;
   const mariaBusy = busy.has('maria') || busy.has('all') || m.starting;
 
@@ -53,6 +54,19 @@ function render(s) {
   E.web.toggle.classList.toggle('stop', web.running);
   E.web.open.disabled = !web.running || webBusy;
   E.root.textContent = '\u200E' + web.root + '\u200E'; E.root.title = web.root;   // LRM กันเครื่องหมาย \ / ไปอยู่ผิดฝั่งเมื่อข้อความตัดจากด้านซ้าย
+
+  const phpBusy = busy.has('php') || busy.has('all') || !!php.transition;
+  const phpTxt = php.transition === 'starting' ? T('stStarting') : php.transition === 'stopping' ? T('stStopping')
+    : php.running ? T('stWebRun', { url: 'http://localhost:' + php.port }) + upText(php.since)
+    : T(php.installed ? 'stStopped' : 'stNotInstalled');
+  lamp(E.php.lamp, php.running, phpBusy, phpTxt);
+  E.php.text.textContent = phpTxt;
+  if (!E.php.port.matches(':focus') || php.running) E.php.port.value = php.port;
+  E.php.port.disabled = php.running || phpBusy;
+  E.php.toggle.disabled = (!php.installed && !php.running) || phpBusy;
+  E.php.toggle.textContent = php.running ? T('btnStop') : T('btnStart');
+  E.php.toggle.classList.toggle('stop', php.running);
+  E.php.open.disabled = !php.running || phpBusy;
 
   // MariaDB
   const ver = m.version ? ` · ${m.version}` : '';
@@ -77,9 +91,10 @@ function render(s) {
   if(!$('admin-port').matches(':focus'))$('admin-port').value=web.adminPort;
 
   // เริ่ม/หยุดทั้งหมด
-  const canStartAny = (!web.running) || (m.installed && !m.running && !m.starting);
-  E.startAll.disabled = !canStartAny || busy.size > 0 || !!web.transition || m.starting || s.installing;
-  E.stopAll.disabled = !(web.running || m.running) || busy.size > 0 || !!web.transition || m.starting || s.installing;
+  const canStartAny = !web.running || (php.installed && !php.running) || (m.installed && !m.running && !m.starting);
+  const allBusy = busy.size > 0 || !!web.transition || !!php.transition || m.starting || s.installing;
+  E.startAll.disabled = !canStartAny || allBusy;
+  E.stopAll.disabled = !(web.running || php.running || m.running) || allBusy;
 
   // ตัวติดตั้งครั้งแรก
   const need = m.supported && !m.installed;
@@ -158,19 +173,25 @@ function wireToggle(key, btn, isRunning, start, stop) {
   });
 }
 wireToggle('web', E.web.toggle, () => S.web.running, () => window.api.startWeb(E.web.port.value), () => window.api.stopWeb());
+wireToggle('php', E.php.toggle, () => S.php.running, () => window.api.startPhp(E.php.port.value), () => window.api.stopPhp());
 wireToggle('maria', E.maria.toggle, () => S.mariadb.running, () => window.api.startMaria(E.maria.port.value), () => window.api.stopMaria());
 
 async function runAll(start) {
   if (!S || busy.size || (start ? E.startAll.disabled : E.stopAll.disabled)) return;
-  const webPort = E.web.port.value, mariaPort = E.maria.port.value;
+  const webPort = E.web.port.value, phpPort = E.php.port.value, mariaPort = E.maria.port.value;
+  if (start && S.php.installed && [webPort, S.web.adminPort, ...(S.mariadb.installed ? [mariaPort] : [])].map(Number).includes(Number(phpPort))) {
+    return showError(T('phpPortConflict'));
+  }
   busy.add('all'); render(S); showError('');
   try {
     const jobs = [];
     if (start) {
       if (!S.web.running) jobs.push(window.api.startWeb(webPort));
+      if (S.php.installed && !S.php.running) jobs.push(window.api.startPhp(phpPort));
       if (S.mariadb.installed && !S.mariadb.running && !S.mariadb.starting) jobs.push(window.api.startMaria(mariaPort));
     } else {
       if (S.web.running) jobs.push(window.api.stopWeb());
+      if (S.php.running) jobs.push(window.api.stopPhp());
       if (S.mariadb.running) jobs.push(window.api.stopMaria());
     }
     const res = await Promise.all(jobs.map((j) => j.catch((e) => ({ ok: false, error: e.message }))));
@@ -186,6 +207,7 @@ E.startAll.addEventListener('click', () => runAll(true));
 E.stopAll.addEventListener('click', () => runAll(false));
 
 E.web.open.addEventListener('click', () => window.api.openBrowser());
+E.php.open.addEventListener('click', () => window.api.openPhp());
 E.admin.open.addEventListener('click', () => window.api.openDbAdmin());
 $('maria-copy').addEventListener('click', async () => { await window.api.copyMariaPassword(); showError(''); toast(T('copiedPass')); });
 $('open-folder').addEventListener('click', () => window.api.openFolder());
@@ -216,7 +238,7 @@ window.api.onInstall((x) => {
   window.dispatchEvent(new CustomEvent('install:progress', { detail: x }));
 });
 window.addEventListener('prefs:change', () => { if (S) render(S); if (!logs.length) redrawLog(); });   // เปลี่ยนภาษา → วาดข้อความสถานะใหม่
-setInterval(() => { if (S && (S.web.running || S.mariadb.running)) render(S); }, 30000);                // อัปเดตเวลาที่ทำงานมาแล้ว
+setInterval(() => { if (S && (S.web.running || S.php.running || S.mariadb.running)) render(S); }, 30000);
 window.api.getState().then(render);
 
 $('portal-open').addEventListener('click',async()=>{try{const r=await window.api.openPortal();if(!r.ok)showError(r.error);}catch(e){showError(e.message);}});

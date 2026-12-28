@@ -1,0 +1,77 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createJsServer } = require('../server-core');
+const { findCgi } = require('../lib/php');
+const { Projects } = require('../lib/projects');
+
+test('managed Node projects can launch the local PHP CLI', {
+  skip: process.platform !== 'win32' || !findCgi() || !fs.existsSync(path.join(path.dirname(findCgi()), 'php.exe')),
+}, () => {
+  const root = path.join(__dirname, '../sample-htdocs');
+  const projects = new Projects({root, port:8080});
+  const {env, cwd} = projects.runtimeFor({dir:root}, {dir:'.', env:{}, port:9000});
+  const result = require('node:child_process').execFileSync(process.execPath,
+    ['-e', 'process.stdout.write(require("child_process").execFileSync("php.exe", ["-r", "echo PHP_BINARY;"]))'],
+    {cwd,env,windowsHide:true,encoding:'utf8'});
+  assert.equal(result.toLowerCase(), path.join(path.dirname(findCgi()), 'php.exe').toLowerCase());
+});
+
+async function freePort() {
+  const probe = require('node:net').createServer();
+  await new Promise(r => probe.listen(0, '127.0.0.1', r));
+  const port = probe.address().port;
+  await new Promise(r => probe.close(r));
+  return port;
+}
+
+test('PHP is opt-in and accepts forms', async t => {
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'jsampp-php-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, 'site'));
+  fs.writeFileSync(path.join(root, 'site/jsadmin.json'), '{"mode":"php"}');
+  fs.writeFileSync(path.join(root, 'site/index.php'), '<?php http_response_code(201); setcookie("a","1"); setcookie("b","2"); echo $_GET["q"], $_POST["name"];');
+  fs.writeFileSync(path.join(root, 'private.php'), '<?php echo "secret";');
+  const port = await freePort();
+  const server = createJsServer({ root, port, log: console.log });
+  await server.start();
+  t.after(() => server.stop());
+  const base = 'http://localhost:' + port;
+  assert.equal((await fetch(base + '/private.php')).status, 404);
+  if (!findCgi()) return t.diagnostic('php-cgi missing, skipping form');
+  const res = await fetch(base + '/site/?q=hello', {method:'POST', body:new URLSearchParams({name:'ไทย'})});
+  assert.equal(res.status, 201);
+  assert.equal(await res.text(), 'helloไทย');
+  assert.equal(res.headers.getSetCookie().length, 2);
+});
+
+test('PHP and Node run together and stop independently', {skip: !findCgi()}, async t => {
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'jsampp-both-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, 'shop'));
+  fs.writeFileSync(path.join(root, 'shop/jsadmin.json'), '{"mode":"php"}');
+  fs.writeFileSync(path.join(root, 'shop/index.php'), '<?php echo "PHP/", $_SERVER["SERVER_PORT"];');
+  fs.writeFileSync(path.join(root, 'shop/client.js'), 'alert(1)');
+  fs.writeFileSync(path.join(root, 'node.js'), 'echo("Node/", process.versions.node)');
+  const port = await freePort();
+  const web = createJsServer({ root, port });
+  await web.start();
+  t.after(() => web.stop());
+  const phpPort = await freePort();
+  const php = createJsServer({ root, port:phpPort, phpOnly:true });
+  await php.start();
+  t.after(() => php.stop());
+  const read = async (p, url) => {
+    const result = await fetch('http://localhost:' + p + url);
+    assert.equal(result.status, 200);
+    return result.text();
+  };
+  const results = await Promise.all([read(port,'/node.js'),read(port,'/shop/'),read(phpPort,'/shop/')]);
+  assert.deepEqual(results,['Node/' + process.versions.node, 'PHP/' + port, 'PHP/' + phpPort]);
+  assert.match(await read(phpPort,'/'), /href="\/shop\/"/);
+  assert.equal(await read(phpPort,'/shop/client.js'), 'alert(1)');
+  assert.equal((await fetch('http://localhost:' + phpPort + '/node.js')).status, 404);
+  await web.stop();
+  assert.equal(await read(phpPort,'/shop/'), 'PHP/' + phpPort);
+});

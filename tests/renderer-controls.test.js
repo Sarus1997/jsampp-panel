@@ -18,6 +18,7 @@ async function panel() {
   };
   const state = {
     web: { running:false, port:8080, adminPort:8081, root:'/htdocs', transition:null },
+    php: { installed:true, running:false, port:8082, transition:null },
     mariadb: { installed:true, running:false, starting:false, port:3306, supported:true },
     installing:false, update:null,
   };
@@ -27,6 +28,11 @@ async function panel() {
   const api = {
     getState: async () => structuredClone(state),
     onLog() {}, onInstall() {}, onStatus(fn) { onStatus=fn; },
+    async startPhp(port) {
+      calls.push(['startPhp',port]); state.php.running=true; state.php.port=Number(port); publish();
+      return {ok:true};
+    },
+    async stopPhp() { state.php.running=false; publish(); return {ok:true}; },
     async startWeb(port) {
       calls.push(['startWeb',port]); state.web.transition='starting'; publish();
       await Promise.resolve();
@@ -86,19 +92,37 @@ test('failed start and thrown IPC error both allow retry', async () => {
 
 test('Start All preserves edited ports and blocks concurrent web actions', async () => {
   const p=await panel();
-  p.el('web-port').value='9090'; p.el('maria-port').value='3307';
+  p.el('web-port').value='9090'; p.el('php-port').value='9092'; p.el('maria-port').value='3307';
   const pending=p.click('start-all');
   assert.equal(p.el('web-toggle').disabled,true);
   assert.equal(p.el('maria-toggle').disabled,true);
   assert.equal(p.el('admin-port').disabled,true);
   await p.el('web-toggle').click(); // even a synthetic event cannot bypass guard
   await pending;
-  assert.deepEqual(p.calls,[['startWeb','9090'],['startMaria','3307']]);
+  assert.deepEqual(p.calls,[['startWeb','9090'],['startPhp','9092'],['startMaria','3307']]);
   await p.click('web-toggle');
   await p.click('web-toggle');
   await p.click('stop-all');
+  assert.equal(p.state.php.running,false);
   assert.equal(p.el('web-toggle').disabled,false);
   assert.equal(p.el('maria-toggle').disabled,false);
+});
+
+test('PHP can run independently and rejects duplicate Start All ports', async () => {
+  const p = await panel();
+  p.el('php-port').value='8080';
+  await p.click('start-all');
+  assert.equal(p.el('error').textContent,'phpPortConflict');
+  assert.equal(p.calls.length,0);
+  p.el('php-port').value='8092';
+  await p.click('php-toggle');
+  assert.equal(p.el('php-open').disabled,false);
+  assert.equal(p.state.web.running,false);
+  await p.click('web-toggle');
+  await p.click('web-toggle');
+  assert.equal(p.state.php.running,true);
+  await p.click('stop-all');
+  assert.equal(p.el('php-open').disabled,true);
 });
 
 test('external portal start/stop transition locks and unlocks controls', async () => {

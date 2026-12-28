@@ -11,8 +11,19 @@ import { views } from './views/index.js';
 const TAB_ICONS = {"browse": "table", "structure": "col", "sql": "sql", "t_search": "search", "insert": "plus", "export": "up", "s_export": "up", "import": "down", "s_import": "down", "t_priv": "key", "users": "key", "ops": "gear", "s_settings": "gear", "t_track": "view", "t_trig": "bolt", "databases": "db", "status": "chart", "monitor": "chart", "s_replication": "refresh", "s_variables": "sql", "s_charsets": "globe", "s_engines": "server", "s_plugins": "bolt", "process": "server", "server": "server", "tables": "table", "search": "search"};
 let routeSeq = 0;
 let routing = false;
+// Keep only recent view state in this authenticated tab. Never cache result rows.
+const tableViews = new Map();
+const sqlDrafts = new Map();
+function remember(map,key,value) {
+  map.delete(key);
+  map.set(key,value);
+  if(map.size>24) map.delete(map.keys().next().value);
+}
 
 function showLoginScreen() {
+  tableViews.clear();
+  sqlDrafts.clear();
+  S.key = S.draft = S.pendingFilter = S.pendingQ = null;
   routing = false;
   clearInterval(S.timer);
   S.timer = null;
@@ -29,6 +40,12 @@ export function renderMain() {
   clearInterval(S.timer);
   S.timer = null;
   const main = $('#main');
+  const previous = main.querySelector('textarea.sql[data-draft-key]');
+  if (previous) {
+    sqlDrafts.delete(previous.dataset.draftKey);
+    if (previous.value.length <= 200000) remember(sqlDrafts,previous.dataset.draftKey,previous.value);
+  }
+  if (S.tab==='sql' && S.draft == null) S.draft=sqlDrafts.get(S.key) ?? null;
   main.replaceChildren();
   main.inert = false;
   main.setAttribute('aria-busy','false');
@@ -98,11 +115,13 @@ export async function route() {
     S.table = h.table && S.tables.some((tb) => tb.name === h.table) ? h.table : null;
     if (S.db && S.table) pushRecent(S.db, S.table);
 
-    const key = (S.db || '') + '/' + (S.table || '');
+    const key = JSON.stringify([S.db,S.table]);
     if (key !== S.key) {
+      if (S.key && S.browse.layout) remember(tableViews,S.key,S.browse);
       S.key = key;
       S.schema = null;
-      S.browse = {
+      const prior = S.pendingFilter || S.pendingQ != null ? null : tableViews.get(key);
+      S.browse = prior || {
         page: 1,
         limit: S.browse.limit,
         sort: null,

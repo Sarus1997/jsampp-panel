@@ -3,6 +3,7 @@ import { t } from '../core/i18n.js';
 import { el, fmtBytes, fmtNum, dialog, toast, downloadText } from '../core/dom.js';
 import { toCsv, toMarkdown, toSqlInserts } from '../core/sql-utils.js';
 import { goTab } from '../core/nav.js';
+import { sheet } from './sheet.js';
 
 export function inspectValueModal(col, val) {
   let content;
@@ -84,7 +85,9 @@ export function dataTable(cols, rows, opt = {}) {
       }));
   });
 
-  return el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, head), el('tbody', {}, body)));
+  const grid = el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, head), el('tbody', {}, body)));
+  opt.decorate?.(grid);
+  return opt.sheet ? sheet(grid, cols, rows, !!opt.onCellDblClick) : grid;
 }
 
 // Paginate the rendered rows only; exports retain every returned row.
@@ -103,7 +106,7 @@ function resultGrid(cols,rows) {
   const next=el('button',{class:'sm',onclick:()=>draw(page+1)},L('ถัดไป','Next'));
   const draw=n=>{
     const p=resultPage(rows,n);page=p.page;
-    holder.replaceChildren(dataTable(cols,p.rows));
+    holder.replaceChildren(dataTable(cols,p.rows,{sheet:true}));
     status.textContent=`${rows.length?p.start+1:0}–${p.start+p.rows.length} / ${fmtNum(rows.length)} · ${page}/${p.pages}`;
     prev.disabled=page===1;next.disabled=page===p.pages;
   };

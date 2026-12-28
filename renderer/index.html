@@ -131,6 +131,24 @@
           <button id="web-open" disabled data-i18n="openBrowser">เปิดในเบราว์เซอร์</button>
         </section>
 
+        <section class="module" aria-labelledby="php-title">
+          <div class="tile tile-web"><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />
+            </svg>
+            <div class="lamp" id="php-lamp" role="img" aria-label="หยุดอยู่"></div>
+          </div>
+          <div class="info">
+            <h2 id="php-title" data-i18n="phpTitle">PHP Server (พอร์ตแยก)</h2>
+            <p id="php-text" class="muted">หยุดอยู่</p>
+          </div>
+          <label class="port">
+            <span data-i18n="portLabel">พอร์ต</span>
+            <input id="php-port" type="number" min="1024" max="65535" value="8082">
+          </label>
+          <button id="php-toggle" class="primary" disabled>เริ่ม</button>
+          <button id="php-open" disabled data-i18n="openBrowser">เปิดในเบราว์เซอร์</button>
+        </section>
+
         <section class="module" aria-labelledby="maria-title">
           <div class="tile tile-db"><svg viewBox="0 0 24 24" aria-hidden="true">
               <ellipse cx="12" cy="6.2" rx="7" ry="2.9" />
@@ -247,6 +265,14 @@
           </div>
           <button type="button" class="switch" role="switch" aria-checked="false" disabled
             aria-labelledby="service-web" data-service-option="web"><i></i></button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong id="service-php" data-i18n="service_php"></strong>
+            <p class="hint" data-i18n="service_php_hint"></p>
+          </div>
+          <button type="button" class="switch" role="switch" aria-checked="false" disabled
+            aria-labelledby="service-php" data-service-option="php"><i></i></button>
         </div>
         <div class="setting-row">
           <div>

@@ -8,6 +8,7 @@ import { goTab, renderMain } from '../core/nav.js';
 import { dataTable, showResults } from '../components/data-table.js';
 import { copyRow, editRow, insertRowTable } from '../components/row-editor.js';
 import { exportPanel } from '../components/export-panel.js';
+import { layout } from '../components/columns.js';
 
 function editColumn(c, allCols, T, colls, done) {
   const isOnUpd = /on update current_timestamp/i.test(c.extra);
@@ -107,6 +108,9 @@ export const tableViews = {
     const st = await api(`structure?db=${enc(S.db)}&table=${enc(S.table)}`);
     if (!box.isConnected || S.db !== db || S.table !== table) return;
     const fkMap = Object.fromEntries((st.foreignKeys || []).map((f) => [f.col, f]));
+    const names = new Set(st.columns.map(c=>c.name));
+    if (!names.has(b.sort)) b.sort=null;
+    b.filters=b.filters.filter(f=>names.has(f.col));
 
     const buildWhere = () => {
       const parts = [];
@@ -168,7 +172,8 @@ export const tableViews = {
     const from = data.total ? (b.page - 1) * b.limit + 1 : 0;
     const to = Math.min(data.total, b.page * b.limit);
     const keyOf = (i) => Object.fromEntries(data.keyCols.map((c) => [c, data.rows[i][data.columns.indexOf(c)]]));
-    const visCols = data.columns.filter((c) => !b.hiddenCols.includes(c));
+    const columns = layout(b, db, table, data.columns);
+    const visCols = columns.visible();
     const visIdxs = visCols.map((c) => data.columns.indexOf(c));
     const visRows = data.rows.map((r) => visIdxs.map((idx) => r[idx]));
 
@@ -255,7 +260,11 @@ export const tableViews = {
       const dlg = dialog(t('cols_hdr'), el('div', { class: 'privs' }, cbs.map((x) => el('label', {}, x.cb, ' ', x.c))), [
         el('button', {
           class: 'primary',
-          onclick: () => { b.hiddenCols = cbs.filter((x) => !x.cb.checked).map((x) => x.c); dlg.close(); reload(); },
+          onclick: () => {
+            if (!cbs.some(x => x.cb.checked)) return toast(document.documentElement.lang==='th'?'เลือกอย่างน้อย 1 คอลัมน์':'Select at least one column',true);
+            b.hiddenCols = cbs.filter(x => !x.cb.checked).map(x => x.c);
+            columns.save(); dlg.close(); reload();
+          },
         }, t('save')),
       ]);
     };
@@ -286,6 +295,12 @@ export const tableViews = {
       filterDrawer,
       bulkBar,
       visRows.length ? dataTable(visCols, visRows, {
+        sheet: true,
+        decorate: grid => {
+          columns.decorate(grid, visCols, reload);
+          grid.addEventListener('scroll', () => { b.scroll = [grid.scrollLeft, grid.scrollTop]; });
+          if (b.scroll) requestAnimationFrame(() => { if (grid.isConnected) grid.scrollTo(...b.scroll); });
+        },
         sort: { col: b.sort, dir: b.dir },
         onSort: (c) => { b.dir = b.sort === c && b.dir === 'asc' ? 'desc' : 'asc'; b.sort = c; reload(); },
         select: data.editable ? { has: (i) => sel.has(i), toggle: (i, on) => { if (on) sel.add(i); else sel.delete(i); updateBulk(); } } : null,
