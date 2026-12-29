@@ -18,6 +18,7 @@ async function panel() {
   };
   const state = {
     web: { running:false, port:8080, adminPort:8081, root:'/htdocs', transition:null },
+    python: {installed:false,running:false,port:8083,transition:null},
     php: { installed:true, running:false, port:8082, transition:null },
     mariadb: { installed:true, running:false, starting:false, port:3306, supported:true },
     installing:false, update:null,
@@ -28,6 +29,8 @@ async function panel() {
   const api = {
     getState: async () => structuredClone(state),
     onLog() {}, onInstall() {}, onStatus(fn) { onStatus=fn; },
+    async startPython(port){calls.push(['startPython',port]); state.python.running=true; publish();return {ok:true};},
+    async stopPython(){state.python.running=false;publish();return {ok:true};},
     async startPhp(port) {
       calls.push(['startPhp',port]); state.php.running=true; state.php.port=Number(port); publish();
       return {ok:true};
@@ -90,30 +93,16 @@ test('failed start and thrown IPC error both allow retry', async () => {
   assert.equal(p.state.web.running,true);
 });
 
-test('Web mode selection waits for Start and survives status updates', async () => {
-  const p=await panel(), mode=p.el('web-mode'), port=p.el('web-port');
-  port.value='9091';
-  mode.value='node'; mode.change(); p.publish();
-  assert.equal(mode.value,'node');
-  assert.equal(port.value,'9091');
-  assert.deepEqual(p.calls,[]);
-  const start=p.api.startWeb, modes=[];
-  p.api.startWeb=(value, selected)=>{
-    modes.push(selected);
-    p.state.web.nodeOnly=selected==='node';
-    return start(value);
-  };
-  const pending=p.click('start-all');
-  assert.equal(mode.disabled,true);
-  await pending;
-  assert.deepEqual(modes,['node']);
-  assert.equal(p.state.web.port,9091);
-  await p.click('stop-all');
-  mode.value='mixed'; mode.change();
-  assert.equal(p.el('web-title').textContent,'webTitle');
-  assert.equal(p.state.web.running,false);
-  await p.click('web-toggle');
-  assert.deepEqual(modes,['node','mixed']);
+test('Node PHP and Python stop independently and start all rejects duplicate Python port', async()=>{
+  const p=await panel(); p.state.python.installed=true; p.publish();
+  p.el('python-port').value='8080'; await p.click('start-all'); assert.equal(p.calls.length,0);
+  p.el('python-port').value='8083'; await p.click('start-all');
+  for(const key of ['web','php','python']){
+    await p.click(key+'-toggle');
+    for(const service of ['web','php','python']) assert.equal(p.state[service].running,key!==service);
+    await p.click(key+'-toggle');
+  }
+  await p.click('stop-all'); assert.equal(p.state.python.running,false);
 });
 
 test('Start All preserves edited ports and blocks concurrent web actions', async () => {
@@ -125,7 +114,7 @@ test('Start All preserves edited ports and blocks concurrent web actions', async
   assert.equal(p.el('admin-port').disabled,true);
   await p.el('web-toggle').click(); // even a synthetic event cannot bypass guard
   await pending;
-  assert.deepEqual(p.calls,[['startWeb','9090'],['startPhp','9092'],['startMaria','3307']]);
+  assert.deepEqual(p.calls,[['startMaria','3307'],['startWeb','9090'],['startPhp','9092']]);
   await p.click('web-toggle');
   await p.click('web-toggle');
   await p.click('stop-all');
@@ -201,20 +190,15 @@ test('admin port ignores unchanged values and clears validation errors after sav
 test('Node only uses web port and DB Admin starts MariaDB only when needed',async()=>{
   const p=await panel();
   p.api.startWeb=async(port,mode)=>{
-    assert.equal(mode,'node');assert.equal(Number(port),8080);
+    assert.equal(mode,undefined);assert.equal(Number(port),8080);
     p.state.web.running=true;p.state.web.nodeOnly=true;p.publish();return {ok:true};
   };
   let opened=0;
   p.api.openDbAdmin=async()=>{opened++;return {ok:true}};
   assert.equal(p.el('admin-open').disabled,true);
-  const mode=p.el('web-mode');
-  assert.equal(mode.value,'mixed');
-  mode.value='node'; mode.change();
-  assert.equal(p.el('web-title').textContent,'nodeTitle');
   assert.equal(p.state.web.running,false);
   assert.deepEqual(p.calls,[]);
   await p.click('web-toggle');
-  assert.equal(mode.disabled,true);
   assert.equal(p.state.php.running,false);
   assert.equal(p.state.mariadb.running,false);
   await p.click('admin-open');
@@ -225,8 +209,51 @@ test('Node only uses web port and DB Admin starts MariaDB only when needed',asyn
   await p.click('php-toggle');
   await p.click('admin-open');
   assert.equal(p.state.web.running,false);
-  assert.equal(mode.disabled,false);
-  assert.equal(mode.value,'node');
   assert.equal(opened,3);
   assert.equal(p.calls.filter(c=>c[0]==='startMaria').length,2);
+});
+
+test('a status update or Portal launch preserves separate ports without mixed mode',async()=>{
+  const p=await panel();
+  p.el('web-port').value='9020';
+  p.el('php-port').value='9022';
+  p.el('maria-port').value='3307';
+  p.api.openPortal=async (port,mode)=>{p.calls.push([port,mode]);return {ok:true};};
+  p.publish();
+  await p.click('portal-open');
+  assert.deepEqual(p.calls,[['9020',undefined]]);
+  assert.equal(p.el('php-port').value,'9022');
+  assert.equal(p.el('maria-port').value,'3307');
+
+});
+
+test('Start All checks every port before starting any service',async()=>{
+  const p=await panel();
+  for(const [field,value,error] of [
+    ['maria-port','8080','portConflict'],['web-port','8081','portConflict'],
+    ['web-port','65536','portRange'],['php-port','80','portRange'],['maria-port','','portRange'],
+  ]){
+    const old=p.el(field).value;
+    p.el(field).value=value;
+    await p.click('start-all');
+    assert.equal(p.el('error').textContent,error);
+    assert.equal(p.calls.length,0);
+    p.el(field).value=old;
+  }
+});
+
+test('Start All waits for the database and reports every failed service', async()=>{
+  const p=await panel();
+  let release;
+  p.api.startMaria=()=>new Promise(resolve=>{ release=resolve; });
+  p.api.startWeb=async()=>{p.calls.push('web'); throw Error('web failed');};
+  p.api.startPhp=async()=>({ok:false,error:'PHP failed'});
+  const pending=p.click('start-all');
+  assert.deepEqual(p.calls,[]);
+  release({ok:true});
+  await pending;
+  assert.deepEqual(p.calls,['web']);
+  assert.match(p.el('error').textContent,/web failed/);
+  assert.match(p.el('error').textContent,/PHP failed/);
+  assert.equal(p.el('start-all').disabled,false);
 });

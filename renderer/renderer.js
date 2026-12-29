@@ -4,7 +4,8 @@ const E = {
   installCard: $('install-card'), installText: $('install-text'), installBar: $('install-bar'), installBtn: $('install-btn'),
   updateCard: $('update-card'), updateTitle: $('update-title'), updateDot: $('update-dot'),
   error: $('error'), root: $('root'), log: $('log'),
-  web: { mode: $('web-mode'), lamp: $('web-lamp'), text: $('web-text'), port: $('web-port'), toggle: $('web-toggle'), open: $('web-open') },
+  web: { lamp: $('web-lamp'), text: $('web-text'), port: $('web-port'), toggle: $('web-toggle'), open: $('web-open') },
+  python: { lamp: $('python-lamp'), text: $('python-text'), port: $('python-port'), toggle: $('python-toggle'), open: $('python-open') },
   php: { lamp: $('php-lamp'), text: $('php-text'), port: $('php-port'), toggle: $('php-toggle'), open: $('php-open') },
   maria: { lamp: $('maria-lamp'), text: $('maria-text'), port: $('maria-port'), toggle: $('maria-toggle') },
   admin: { lamp: $('admin-lamp'), text: $('admin-text'), open: $('admin-open') },
@@ -31,17 +32,23 @@ function lamp(el, on, starting, label) {
   el.classList.toggle('starting', !!starting);
   el.setAttribute('aria-label', label);
 }
-function showError(msg) { E.error.hidden = !msg; E.error.textContent = msg || ''; }
+function showError(msg) {
+  E.error.hidden = !msg;
+  E.error.textContent = msg || '';
+  if (msg) E.error.scrollIntoView?.({ block:'nearest' });
+}
 window.showError = showError;
 const upText = (since) => (since ? ` · ${window.fmtUptime(Date.now() - since)}` : '');
 
 function render(s) {
   $('about-version').textContent = s.appVersion || "";
+  $('about-btn').textContent = 'v' + s.appVersion;
+  const previous = S;
   const previousWeb = S?.web;
   S = s;
-  const { web, php, mariadb: m } = s;
-  const webBusy = busy.has('web') || busy.has('all') || !!web.transition;
-  const mariaBusy = busy.has('maria') || busy.has('all') || m.starting;
+  const { web, php, python, mariadb: m } = s;
+  const webBusy = busy.has('web') || busy.has('portal') || busy.has('all') || !!web.transition;
+  const mariaBusy = busy.has('maria') || busy.has('admin') || busy.has('all') || m.starting;
 
   // เว็บเซิร์ฟเวอร์
   const webUrl = `http://localhost:${web.port}`;
@@ -50,13 +57,12 @@ function render(s) {
   E.web.text.textContent = webTxt;
   if (web.running || (!E.web.port.matches(':focus') && previousWeb?.port !== web.port)) E.web.port.value = web.port;
   E.web.port.disabled = web.running || webBusy;
-  if (web.running || !previousWeb) E.web.mode.value = web.nodeOnly ? 'node' : 'mixed';
-  E.web.mode.disabled = webBusy || web.running;
-  updateWebTitle();
   E.web.toggle.disabled = webBusy;
   E.web.toggle.textContent = web.running ? T('btnStop') : T('btnStart');
   E.web.toggle.classList.toggle('stop', web.running);
   E.web.open.disabled = !web.running || webBusy;
+  $('portal-open').disabled = webBusy;
+  $('portal-hint').textContent = T(web.running ? 'portalRunning' : 'portalHint');
   E.root.textContent = '\u200E' + web.root + '\u200E'; E.root.title = web.root;   // LRM กันเครื่องหมาย \ / ไปอยู่ผิดฝั่งเมื่อข้อความตัดจากด้านซ้าย
 
   const phpBusy = busy.has('php') || busy.has('all') || !!php.transition;
@@ -69,25 +75,65 @@ function render(s) {
     : T(php.installed ? 'stStopped' : 'stNotInstalled');
   lamp(E.php.lamp, php.running, phpBusy, phpTxt);
   E.php.text.textContent = phpTxt;
-  if (!E.php.port.matches(':focus') || php.running) E.php.port.value = php.port;
+  if (php.running || (!E.php.port.matches(':focus') && previous?.php.port !== php.port)) E.php.port.value = php.port;
   E.php.port.disabled = php.running || phpBusy;
   E.php.toggle.disabled = (!php.installed && !php.running) || phpBusy;
   E.php.toggle.textContent = php.running ? T('btnStop') : T('btnStart');
   E.php.toggle.classList.toggle('stop', php.running);
   E.php.open.disabled = !php.running || phpBusy;
 
+  const pythonBusy = busy.has('python') || busy.has('all') || !!python.transition;
+  const pythonTxt = python.transition === 'starting' ? T('stStarting') : python.transition === 'stopping' ? T('stStopping')
+    : python.running ? T('stWebRun', { url: 'http://localhost:' + python.port }) + upText(python.since)
+    : T(python.installed ? 'stStopped' : 'stNotInstalled');
+  lamp(E.python.lamp, python.running, pythonBusy, pythonTxt);
+  E.python.text.textContent = pythonTxt;
+  if (python.running || (!E.python.port.matches(':focus') && previous?.python.port !== python.port)) E.python.port.value = python.port;
+  E.python.port.disabled = python.running || pythonBusy;
+  E.python.toggle.disabled = (!python.installed && !python.running) || pythonBusy;
+  E.python.toggle.textContent = python.running ? T('btnStop') : T('btnStart');
+  E.python.toggle.classList.toggle('stop', python.running);
+  E.python.open.disabled = !python.running || pythonBusy;
+  if (s.languages) {
+    for (const key of ['php', 'python']) {
+      const pkg = s.languages[key], service = s[key], button = $(key + '-install');
+      const progress = s.languages.progress;
+      const active = progress?.key === key;
+      const available = pkg.supported && !pkg.override && !pkg.managed;
+      button.hidden = !available;
+      button.disabled = !available || service.running || !!service.transition || !!progress || s.installing;
+      button.title = T('langLocal');
+      button.textContent = active ? progress.pct + '%' : T('langInstall') + ' ' + pkg.version;
+      const hint = active ? T('langInstalling') + ' ' + progress.pct + '%'
+        : pkg.override ? T('langOverride') : pkg.managed ? T('langManaged') + ' · ' + pkg.current
+        : available && service.running ? T('langStop') : T(service.installed ? 'langReady' : 'langMissing');
+      $(key + '-install-status').textContent = hint;
+      if (!service.installed && available && !service.running) {
+        E[key].toggle.disabled = !!progress || !!s.installing || busy.size > 0;
+        E[key].toggle.textContent = T('langInstall');
+      }
+      if (active) {
+        E[key].text.textContent = hint;
+        E[key].toggle.disabled = true;
+      }
+    }
+  }
+
   // MariaDB
-  const ver = m.version ? ` · ${m.version}` : '';
+  $('db-version').textContent = m.version ? 'v' + m.version : 'SQL';
+  if (m.running || (!E.maria.port.matches(':focus') && previous?.mariadb.port !== m.port))
+    E.maria.port.value = m.running || m.starting ? m.port : m.suggestedPort || m.port;
   const mTxt = !m.installed ? (m.supported ? T('stNotInstalled') : T('stNoAuto'))
     : m.starting ? T('stStarting')
-      : m.running ? T('stDbRun', { port: m.port }) + ver + upText(m.since) : T('stStopped') + ver;
+      : m.running ? T('stDbRun', { port: m.port }) + upText(m.since)
+        : m.suggestedPort ? T('dbPortBusy', { port:m.port, free:m.suggestedPort }) : T('stStopped');
   lamp(E.maria.lamp, m.running, m.starting, mTxt);
   E.maria.text.textContent = mTxt;
-  if (!E.maria.port.matches(':focus') || m.running) E.maria.port.value = m.port;
   E.maria.port.disabled = m.running || mariaBusy;
   E.maria.toggle.textContent = m.running ? T('btnStop') : T('btnStart');
   E.maria.toggle.classList.toggle('stop', m.running);
   E.maria.toggle.disabled = !m.installed || mariaBusy || s.installing;
+  $('maria-copy').disabled = !m.installed || s.installing;
 
   // DB Studio has its own local listener, independent of the web mode.
   const ready = m.running && web.adminRunning;
@@ -102,10 +148,13 @@ function render(s) {
   if(!$('admin-port').matches(':focus'))$('admin-port').value=web.adminPort;
 
   // เริ่ม/หยุดทั้งหมด
-  const canStartAny = !web.running || (php.installed && !php.running) || (m.installed && !m.running && !m.starting);
-  const allBusy = busy.size > 0 || !!web.transition || !!php.transition || m.starting || s.installing;
+  const canStartAny = (python.installed && !python.running) || !web.running || (php.installed && !php.running) || (m.installed && !m.running && !m.starting);
+  const allBusy = busy.size > 0 || !!s.languages?.progress || !!web.transition || !!php.transition || !!python.transition || m.starting || s.installing;
+  $('choose').disabled = allBusy;
+  $('running-count').textContent = T('runningCount', { n: [web, php, python, m].filter(service => service.running).length });
+  for (const item of [E.web, E.php, E.python, E.maria, E.admin]) item.text.title = item.text.textContent;
   E.startAll.disabled = !canStartAny || allBusy;
-  E.stopAll.disabled = !(web.running || php.running || m.running) || allBusy;
+  E.stopAll.disabled = !(web.running || php.running || python.running || m.running) || allBusy;
 
   // ตัวติดตั้งครั้งแรก
   const need = m.supported && !m.installed;
@@ -117,7 +166,7 @@ function render(s) {
   if (!s.installing) E.installText.textContent = cantAuto ? T('installNoAuto') : T('installNeed');
 
   // แจ้งเตือนมีเวอร์ชันใหม่
-  E.updateDot.hidden = !(s.update || s.nodeUpdate);
+  E.updateDot.hidden = !(s.update || s.nodeUpdate || s.languages?.php.update || s.languages?.python.update);
   const showNode = s.nodeUpdate && (!s.update || !m.installed);
   E.updateCard.hidden = (!showNode && (!s.update || !m.installed)) || s.installing;
   if (showNode) E.updateTitle.textContent = "Node.js · " + T("compNewer", { v:s.nodeUpdate });
@@ -168,6 +217,11 @@ $('copy-log').addEventListener('click', async () => {
 function wireToggle(key, btn, isRunning, start, stop) {
   btn.addEventListener('click', async () => {
     if (!S || btn.disabled || busy.has(key) || busy.has('all')) return;
+    if ((key === 'php' || key === 'python') && !S[key].installed && !isRunning()) {
+      $('settings-btn').click();
+      $(key + '-install').focus();
+      return;
+    }
     busy.add(key); btn.disabled = true; showError('');
     try {
       const job = isRunning() ? stop() : start();
@@ -183,39 +237,69 @@ function wireToggle(key, btn, isRunning, start, stop) {
     }
   });
 }
+for (const key of ['php','python']) {
+  $(key + '-install').addEventListener('click', async () => {
+    const button = $(key + '-install');
+    if (!S || button.disabled) return;
+    const error = $('language-error');
+    error.hidden = true;
+    button.disabled = true;
+    try {
+      const result = await window.api.installLanguage(key);
+      if (!result.ok) throw Error(result.error);
+      toast(T('langManaged'));
+    } catch (e) {
+      error.textContent = e.message;
+      error.hidden = false;
+      if (!$('settings-dialog').open) showError(e.message);
+    } finally { render(S); }
+  });
+}
 $('php-engine').addEventListener('change', () => { selectedEngine = $('php-engine').value; });
-function updateWebTitle() {
-  $('web-title').textContent = T(E.web.mode.value === 'node' ? 'nodeTitle' : 'webTitle');
-}
-function startSelectedWeb(port) {
-  return window.api.startWeb(port, E.web.mode.value);
-}
-E.web.mode.addEventListener('change', updateWebTitle);
-wireToggle('web', E.web.toggle, () => S.web.running, () => startSelectedWeb(E.web.port.value), () => window.api.stopWeb());
+wireToggle('python', E.python.toggle, () => S.python.running, () => window.api.startPython(E.python.port.value), () => window.api.stopPython());
+wireToggle('web', E.web.toggle, () => S.web.running, () => window.api.startWeb(E.web.port.value), () => window.api.stopWeb());
 wireToggle('php', E.php.toggle, () => S.php.running, () => window.api.startPhp(E.php.port.value, selectedEngine), () => window.api.stopPhp());
 wireToggle('maria', E.maria.toggle, () => S.mariadb.running, () => window.api.startMaria(E.maria.port.value), () => window.api.stopMaria());
 
 async function runAll(start) {
   if (!S || busy.size || (start ? E.startAll.disabled : E.stopAll.disabled)) return;
-  const webPort = E.web.port.value, phpPort = E.php.port.value, mariaPort = E.maria.port.value;
-  if (start && S.php.installed && [webPort, S.web.adminPort, ...(S.mariadb.installed ? [mariaPort] : [])].map(Number).includes(Number(phpPort))) {
-    return showError(T('phpPortConflict'));
+  const pythonPort = E.python.port.value, webPort = E.web.port.value, phpPort = E.php.port.value, mariaPort = E.maria.port.value;
+  if (start) {
+    const valid = (port, min) => Number.isInteger(Number(port)) && Number(port) >= min && Number(port) <= 65535;
+    if ((S.python.installed && !valid(pythonPort, 1024)) || !valid(webPort, 1) || (S.mariadb.installed && !valid(mariaPort, 1)) ||
+        (S.php.installed && !valid(phpPort, 1024))) return showError(T('portRange'));
+    const ports = [...(S.python.installed ? [pythonPort] : []), webPort, S.web.adminPort, ...(S.mariadb.installed ? [mariaPort] : [])].map(Number);
+    if (S.php.installed && ports.includes(Number(phpPort))) return showError(T('phpPortConflict'));
+    if (new Set(ports).size !== ports.length) return showError(T('portConflict'));
   }
+  const {web, php, python, mariadb} = S;
   busy.add('all'); render(S); showError('');
   try {
-    const jobs = [];
+    const errors = [];
+    const attempt = async (service, job) => {
+      try {
+        const result = await job();
+        if (result?.ok === false) errors.push(service + ' · ' + result.error);
+      } catch (e) { errors.push(service + ' · ' + e.message); }
+    };
+    // Managed Node applications may open their database connection at boot.
     if (start) {
-      if (!S.web.running) jobs.push(startSelectedWeb(webPort));
-      if (S.php.installed && !S.php.running) jobs.push(window.api.startPhp(phpPort, selectedEngine));
-      if (S.mariadb.installed && !S.mariadb.running && !S.mariadb.starting) jobs.push(window.api.startMaria(mariaPort));
+      if (mariadb.installed && !mariadb.running && !mariadb.starting)
+        await attempt('MariaDB', () => window.api.startMaria(mariaPort));
+      await Promise.all([
+        !web.running && attempt('Node.js', () => window.api.startWeb(webPort)),
+        python.installed && !python.running && attempt('Python', () => window.api.startPython(pythonPort)),
+        php.installed && !php.running && attempt('PHP', () => window.api.startPhp(phpPort, selectedEngine)),
+      ]);
     } else {
-      if (S.web.running) jobs.push(window.api.stopWeb());
-      if (S.php.running) jobs.push(window.api.stopPhp());
-      if (S.mariadb.running) jobs.push(window.api.stopMaria());
+      await Promise.all([
+        web.running && attempt('Node.js', () => window.api.stopWeb()),
+        python.running && attempt('Python', () => window.api.stopPython()),
+        php.running && attempt('PHP', () => window.api.stopPhp()),
+      ]);
+      if (mariadb.running) await attempt('MariaDB', () => window.api.stopMaria());
     }
-    const res = await Promise.all(jobs.map((j) => j.catch((e) => ({ ok: false, error: e.message }))));
-    const bad = res.find((r) => r && r.ok === false);
-    if (bad) showError(bad.error);
+    if (errors.length) showError(errors.join('\n'));
   } catch (e) { showError(e.message || String(e));
   } finally {
     busy.delete('all');
@@ -226,6 +310,7 @@ E.startAll.addEventListener('click', () => runAll(true));
 E.stopAll.addEventListener('click', () => runAll(false));
 
 E.web.open.addEventListener('click', () => window.api.openBrowser());
+E.python.open.addEventListener('click', () => window.api.openPython());
 E.php.open.addEventListener('click', () => window.api.openPhp());
 E.admin.open.addEventListener('click', async () => {
   if (!S || E.admin.open.disabled || busy.has('admin')) return;
@@ -275,10 +360,22 @@ window.api.onInstall((x) => {
   window.dispatchEvent(new CustomEvent('install:progress', { detail: x }));
 });
 window.addEventListener('prefs:change', () => { if (S) render(S); if (!logs.length) redrawLog(); });   // เปลี่ยนภาษา → วาดข้อความสถานะใหม่
-setInterval(() => { if (S && (S.web.running || S.php.running || S.mariadb.running)) render(S); }, 30000);
+setInterval(() => { if (S && (S.web.running || S.php.running || S.python.running || S.mariadb.running)) render(S); }, 30000);
 window.api.getState().then(render);
 
-$('portal-open').addEventListener('click',async()=>{try{const r=await window.api.openPortal();if(!r.ok)showError(r.error);}catch(e){showError(e.message);}});
+$('portal-open').addEventListener('click', async () => {
+  if (!S || $('portal-open').disabled) return;
+  const port = E.web.port.value;
+  busy.add('portal'); showError(''); render(S);
+  try {
+    const result = await window.api.openPortal(port);
+    if (!result.ok) showError(result.error);
+  } catch (e) { showError(e.message); }
+  finally {
+    busy.delete('portal');
+    render(S);
+  }
+});
 const adminPort = $('admin-port');
 adminPort.addEventListener('change', async () => {
   if (!S) return;
@@ -290,7 +387,7 @@ adminPort.addEventListener('change', async () => {
   try {
     if (!Number.isInteger(port) || port < 1024 || port > 65535) {
       showError(T('adminPortRange'));
-    } else if (port === Number(E.web.port.value) || port === S.web.port) {
+    } else if ([E.python.port.value, S.python.port, E.web.port.value, E.php.port.value, E.maria.port.value, S.web.port, S.php.port, S.mariadb.port].map(Number).includes(port)) {
       showError(T('adminPortConflict'));
     } else {
       const result = await window.api.setAdminPort(port);

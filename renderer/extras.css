@@ -417,33 +417,3 @@ button.link-btn {
   /* opaque: theme surfaces can be translucent, so stack them on the page colour */
   background: linear-gradient(var(--surface-2), var(--surface-2)), linear-gradient(var(--surface), var(--surface)), var(--bg, Canvas);
 }
-
-/* จัดคอลัมน์ของแถวบริการให้ตรงกัน */
-#php-open,
-#web-open,
-#maria-copy {
-  width: 150px;
-  flex: none;
-  padding-inline: 4px;
-}
-
-#php-engine, #web-mode {
-  width: 124px;
-  flex: none;
-  font: inherit;
-  font-size: 12px;
-  padding-inline: 6px;
-  height: 25px;
-  color: inherit;
-  background: var(--surface);
-  border: 1px solid var(--sep);
-  border-radius: 6px;
-}
-#web-mode:enabled, #php-engine:enabled { cursor: pointer; }
-#web-mode:disabled, #php-engine:disabled { opacity: .65; }
-#php-toggle,
-#web-toggle,
-#maria-toggle {
-  width: 64px;
-  flex: none;
-}

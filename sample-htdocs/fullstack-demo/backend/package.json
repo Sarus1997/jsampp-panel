@@ -1,7 +1,0 @@
-{
-  "name": "jsampp-demo-api",
-  "private": true,
-  "scripts": {
-    "start": "node server.js"
-  }
-}

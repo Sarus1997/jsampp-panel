@@ -179,3 +179,55 @@ html[data-skin]:not([data-skin="macos"]) {
 #service-dialog .hint { margin: 5px 0 12px; }
 #service-dialog .check { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 #service-error { color: var(--red); overflow-wrap: anywhere; }
+
+.mark svg { width: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+html[data-skin="macos"] {
+  --line: #3838491a;
+  --muted: #64646d;
+  --blue: #006ce4;
+  --glass: #ffffffbf;
+  --rim: #ffffffd0;
+  --shadow: 0 0 0 .5px #16234314, 0 3px 10px #1a244008, 0 10px 30px #16234305;
+  --air: #c4dcff;
+  --haze: #dfceff;
+  --bloom: #ffdae1;
+}
+html[data-skin="macos"][data-theme="dark"] {
+  --line: #ffffff1f;
+  --muted: #b8b8c2;
+  --blue: #459fff;
+  --glass: #303035d9;
+  --rim: #ffffff12;
+  --air: #173665;
+  --haze: #423060;
+  --bloom: #582e46;
+}
+html[data-skin="macos"] {
+  & body {
+    background-image: radial-gradient(ellipse at top left,var(--air),transparent 46%),
+      radial-gradient(ellipse 65% 55% at 60% -12%,var(--haze),transparent),
+      radial-gradient(ellipse 42% 52% at 104% -4%,var(--bloom),transparent);
+    background-attachment: fixed;
+  }
+  & main { margin-block: 0; }
+  & .sidebar { background: color-mix(in srgb,var(--glass) 70%,transparent); backdrop-filter: blur(24px) saturate(140%); }
+  & .nav { border-radius: 10px; }
+  & .nav.active, & .primary {
+    color: #fff;
+    background: linear-gradient(#1986ff,#0069e6);
+    box-shadow: 0 1px 3px #007aff33, inset 0 1px #ffffff30;
+  }
+  & .project, & .metrics > div, & .empty {
+    background: var(--glass);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--rim);
+    box-shadow: var(--shadow);
+    border-radius: 16px;
+  }
+  & .hero h1 { letter-spacing: -.025em; }
+  & .hero-icon { background: var(--glass); border-color: var(--rim); box-shadow: var(--shadow); }
+  & .button, & .mode-picker { border-radius: 10px; box-shadow: 0 1px 2px #00000010; }
+  & #search { border-radius: 18px; background: var(--glass); padding-inline: 15px; }
+  & .metrics > div:nth-child(2) strong { color: var(--green); }
+  & .metrics > div:nth-child(3) strong { color: var(--blue); }
+}

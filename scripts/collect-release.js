@@ -19,7 +19,7 @@ function collect(dir) {
     fs.copyFileSync(f, dest);
   }
 }
-collect("dist");
+collect(require("../package.json").build.directories.output);
 const names = fs.readdirSync(out);
 if (
   process.platform === "win32" &&

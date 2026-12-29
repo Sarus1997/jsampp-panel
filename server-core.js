@@ -157,8 +157,10 @@ function proxyRequest(req, res, targetUrl, prefix) {
 
 function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl = null, projects = null, tlsOptions = null, phpOnly = false, nodeOnly = false, listenPort = port }) {
   root = fs.realpathSync(root);
-  const blocked = rel => rel.split(/[\\/]/).some(seg => (seg.startsWith('.') && seg !== '.well-known') || /^(node_modules|package(?:-lock)?\.json|npm-shrinkwrap\.json|jsadmin\.json|jsampp-project\.json(?:\..*)?|.*\.(?:pem|key|sqlite|sql|log))$/i.test(seg));
+  const blocked = rel => rel.split(/[\\/]/).some(seg => (seg.startsWith('.') && seg !== '.well-known') || /^(node_modules|package(?:-lock)?\.json|npm-shrinkwrap\.json|jsadmin\.json|jsampp-project\.json(?:\..*)?|.*\.(?:pem|key|sqlite|sql|log|py|pyc|pyw))$/i.test(seg));
   const checked = file => { try { return safePath(root, path.relative(root, file)); } catch { return null; } };
+  const phpRequest = (req, res, file, url) =>
+    servePhp(req, res, file, root, url, log, port, mariadb?.info?.().port);
 
   async function runScript(file, req, res, url) {
     const ext = path.extname(file).toLowerCase();
@@ -232,24 +234,42 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
     return { cfg: {}, dir: root, prefix: '' };
   }
 
+  function welcome(res, runtime, details) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" });
+    res.end(`<!doctype html><html lang="th"><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>JSAMPP · ${runtime}</title><style>
+      body{margin:0;padding:0 16px;background:linear-gradient(120deg,#d6e8ff,#eee7fb,#fae6ee) fixed;color:#1c1c20;font:16px/1.8 -apple-system,"Segoe UI",system-ui,sans-serif}
+      main{max-width:36rem;margin:12vh auto;padding:clamp(22px,6vw,44px);background:#ffffffbf;border:1px solid #ffffffd0;border-radius:22px;box-shadow:0 12px 44px #172a5512}
+      header{color:#3359be;font-weight:700}small{float:right;color:#067659}h1{margin:24px 0 10px;line-height:1.25}
+      a{color:#3359be}code{background:#eef1f6;color:#152746;padding:3px 6px;border-radius:5px;overflow-wrap:anywhere}
+      @media(prefers-color-scheme:dark){body{background:linear-gradient(120deg,#142640,#282338,#321e2c) fixed;color:#edf3fa}main{background:#303035d9;border-color:#ffffff12}header,a{color:#9ebcff}small{color:#61deb5}}
+      </style><main><header>JSAMPP <small>● localhost:${Number(port)}</small></header>
+      <h1>${runtime} พร้อมใช้งาน</h1>${details}</main></html>`);
+  }
+
+  function plainIndex(folder) {
+    const dir = path.join(root, folder);
+    if (fs.existsSync(path.join(dir,'jsadmin.json')) || fs.existsSync(path.join(root,'jsadmin.json'))) return null;
+    const index = path.join(dir,'index.php');
+    return fs.lstatSync(dir,{throwIfNoEntry:false})?.isDirectory() && fs.lstatSync(index,{throwIfNoEntry:false})?.isFile() && checked(index);
+  }
+
   function phpHome(res) {
     const sites = [];
     for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
       if (!entry.isDirectory() || blocked(entry.name)) continue;
       const file = checked(path.join(root, entry.name, 'jsadmin.json'));
-      if (!file) continue;
       try {
-        const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const cfg = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : plainIndex(entry.name) ? {mode:'php'} : {};
         if (cfg.mode === 'php' && !cfg.proxy)
           sites.push('<li><a href="/' + encodeURIComponent(entry.name) + '/">' + escapeHtml(entry.name) + '</a></li>');
       } catch { /* Ignore unreadable or incomplete project configs. */ }
     }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" });
-    res.end('<!doctype html><meta charset="utf-8"><title>JSAMPP · PHP</title>' +
-      '<style>body{font:17px/1.8 system-ui;max-width:44rem;margin:8vh auto;padding:0 5%;color:#1e3150}a{color:#364ac4}code{background:#eff2fb;padding:.25em}</style>' +
-      '<h1>JSAMPP · PHP</h1><ul>' + sites.join('') + '</ul>' +
-      '<p>เพิ่ม <code>index.php</code> และ <code>jsadmin.json</code> ที่มี <code>{"mode":"php"}</code> ในโฟลเดอร์โปรเจกต์</p>');
+    welcome(res, 'PHP', '<ul>' + sites.join('') + '</ul>' +
+      '<p>วาง <code>index.php</code> ในโฟลเดอร์เว็บเพื่อใช้เป็นหน้าแรก</p>' +
+      '<p>สำหรับเว็บในโฟลเดอร์ย่อย ให้เพิ่ม <code>jsadmin.json</code> ที่มี <code>{"mode":"php"}</code> ไว้ข้าง <code>index.php</code></p>');
   }
 
   const scheme = tlsOptions ? 'https' : 'http';
@@ -274,7 +294,9 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
       }
       if (/%2f|%5c/i.test(url.pathname)) { res.statusCode = 400; return res.end('Invalid path'); }
       if (url.hostname === '127.0.0.1' || url.hostname === '[::1]') { res.writeHead(307, { Location: `${scheme}://localhost:${port}${url.pathname}${url.search}` }); return res.end(); }
-      const rel = decodeURIComponent(url.pathname);
+      let rel;
+      try { rel = decodeURIComponent(url.pathname); }
+      catch { res.statusCode = 400; return res.end('Invalid path'); }
       if (blocked(rel) || rel.includes('\\') || rel.includes('\0')) { res.statusCode = 404; return res.end('Not found'); }
       const managed = !phpOnly && projects?.route(url.hostname, pathname, scheme, port);
       if (managed) {
@@ -297,6 +319,16 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
       let ancestor = target; while (!fs.existsSync(ancestor) && ancestor !== root) ancestor = path.dirname(ancestor);
       if (!checked(ancestor)) { res.statusCode = 403; return res.end('Forbidden'); }
       const { cfg, dir: cfgDir, prefix } = findConfig(target);
+      // Only the dedicated PHP listener may use a plain root index.php. Do not
+      // opt the whole workspace (including other projects' scripts) into PHP.
+      if (phpOnly && /^\/(?:[^/]+\/)?(?:index\.php)?$/i.test(rel)) {
+        const index = plainIndex(rel.split('/').length === 3 ? rel.split('/')[1] : '');
+        if (index) return await phpRequest(req, res, index, url);
+      }
+      if (phpOnly && /^\/[^/]+$/.test(rel) && plainIndex(rel.slice(1))) {
+        res.writeHead(307, { Location: url.pathname + '/' + url.search });
+        return res.end();
+      }
       if (nodeOnly && cfg.mode === 'php') { res.statusCode = 404; return res.end('PHP disabled'); }
       if (phpOnly && rel === '/' && cfg.mode !== 'php') return phpHome(res);
       if (phpOnly && (cfg.mode !== 'php' || cfg.proxy)) { res.statusCode = 404; return res.end('Not found'); }
@@ -327,13 +359,17 @@ function createJsServer({ root, port, log = () => { }, mariadb = null, adminUrl 
         const f = path.join(cfgDir, cfg.index || 'index.html');
         if (isFile(f)) found = f;
       }
+      if (!found && rel === '/' && !phpOnly && !cfg.mode && ['GET', 'HEAD'].includes(req.method)) {
+        return welcome(res, 'Node.js', '<p>วาง <code>index.js</code> ในโฟลเดอร์เว็บแล้วโหลดหน้านี้ใหม่ หรือเปิด Project Portal เพื่อเริ่มโปรเจกต์ npm</p>' +
+          '<p>ตัวอย่าง <code>echo("Hello from Node.js")</code></p>');
+      }
       if (found) found = checked(found);
       if (found && blocked(path.relative(root, found))) found = null;
       if (!found) { res.statusCode = 404; return res.end('404 Not Found'); }
 
       const ext = path.extname(found).toLowerCase();
       if (phpSource(found)) {
-        if (cfg.mode === 'php' && ext === '.php' && inside(cfgDir, found)) return await servePhp(req, res, found, root, url, log, port);
+        if (cfg.mode === 'php' && ext === '.php' && inside(cfgDir, found)) return await phpRequest(req, res, found, url);
         res.statusCode = 404; return res.end('Not found');
       }
       const asAsset = isStatic || cfg.mode === 'php' || ASSET_DEST.has(req.headers['sec-fetch-dest'] || '');

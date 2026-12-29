@@ -22,15 +22,67 @@
 
   const nodeManager = window.createRuntimeManager($('node-manager'), window.api.node);
   window.api.node.progress(nodeManager.progress);
-  function tab(node) {
-    $('node-manager').hidden = !node;
-    $('maria-manager').hidden = node;
-    $('tab-node').setAttribute('aria-pressed', String(node));
-    $('tab-maria').setAttribute('aria-pressed', String(!node));
-    if (node) nodeManager.refresh();
+  const names = {php:'PHP', python:'Python'};
+  const messages = {};
+  let selected = 'maria';
+  function drawLanguage() {
+    const key = selected;
+    if (!names[key] || !status?.languages) return;
+    const pkg = status.languages[key], service = status[key];
+    const progress = status.languages.progress;
+    const active = progress?.key === key;
+    const busy = pkg.checking || !!progress || status.installing || !!service.transition;
+    $('runtime-name').textContent = names[key] + (pkg.current ? ' · ' + pkg.current : '');
+    $('runtime-source').textContent = T(pkg.override ? 'langOverride' : pkg.managed ? 'langManaged'
+      : service.installed ? 'langReady' : 'langMissing');
+    $('runtime-check').textContent = T(pkg.checking ? 'compChecking' : 'compCheck');
+    $('runtime-check').disabled = busy || !pkg.supported;
+    $('runtime-version').textContent = !pkg.supported ? T('runtimeWindows')
+      : !pkg.checked ? T(pkg.checking ? 'compChecking' : 'compCheck')
+      : pkg.update ? T('compNewer',{v:pkg.version}) : names[key]+' '+pkg.version;
+    const latest = pkg.current && cmp(pkg.current,pkg.version)>=0;
+    $('runtime-detail').textContent = T(pkg.override ? 'langOverride' : latest && pkg.checked
+      ? 'compUpToDate' : 'runtimeHint');
+    $('runtime-install').hidden = !pkg.supported || pkg.override || !pkg.checked || !!latest;
+    $('runtime-install').disabled = busy;
+    $('runtime-install').textContent = T(service.running ? 'runtimeRestart' : pkg.current ? 'runtimeApply' : 'compInstallUse');
+    $('runtime-progress').hidden = !active;
+    if (active) {
+      $('runtime-percent').textContent = T('langInstalling')+' '+progress.pct+'%';
+      $('runtime-bar').value = progress.pct;
+    }
+    $('runtime-message').hidden = !messages[key];
+    $('runtime-message').textContent = messages[key] || '';
   }
-  $('tab-node').onclick = () => tab(true);
-  $('tab-maria').onclick = () => tab(false);
+  async function languageAction(install,force=false) {
+    const key = selected;
+    const pkg = status?.languages?.[key];
+    if (!pkg?.supported || pkg.checking || status.languages.progress) return;
+    messages[key] = '';
+    $('runtime-install').disabled = $('runtime-check').disabled = true;
+    try {
+      const result = await (install ? window.api.installLanguage(key,pkg.version) : window.api.checkLanguage(key,force));
+      if (!result.ok) messages[key] = result.error;
+      else if (install) messages[key] = T('langManaged')+' · '+pkg.version;
+    } catch (e) { messages[key] = e.message; }
+    drawLanguage();
+  }
+  $('runtime-check').onclick = () => languageAction(false,true);
+  $('runtime-install').onclick = () => languageAction(true);
+  const tabs = ['maria','node','php','python'];
+  function tab(key) {
+    selected = key;
+    $('node-manager').hidden = key !== 'node';
+    $('maria-manager').hidden = key !== 'maria';
+    $('language-manager').hidden = !names[key];
+    for (const id of tabs) $('tab-'+id).setAttribute('aria-pressed', String(id===key));
+    if (key==='node') nodeManager.refresh();
+    if (names[key]) {
+      drawLanguage();
+      languageAction(false);
+    }
+  }
+  for (const key of tabs) $('tab-'+key).onclick = () => tab(key);
   let info = null; // ผลจาก comp:list / comp:check
   let remote = null; // รายการซีรีส์บนเซิร์ฟเวอร์ (หลังตรวจ)
   let working = false; // กำลังติดตั้ง/ตรวจ
@@ -383,6 +435,7 @@
     if (dlg.open) {
       draw();
       nodeManager.draw();
+      drawLanguage();
     }
   });
 
@@ -391,7 +444,8 @@
       msg('');
       confirming = null;
       window.openSheet(dlg);
-      tab(node || (!focus && !!status?.nodeUpdate && !status?.update));
+      const language = Object.keys(names).find(k=>status?.languages?.[k]?.update);
+      tab(node ? 'node' : focus || status?.update ? 'maria' : status?.nodeUpdate ? 'node' : language || 'maria');
       if ($('node-manager').hidden) nodeManager.refresh();
       nodeManager.check(false);
       await refresh();
@@ -403,6 +457,11 @@
     },
     onState(s) {
       status = s;
+      for (const [key,name] of Object.entries(names)) {
+        const pkg = s.languages?.[key];
+        $('tab-'+key).textContent = name+(pkg?.update ? ' ↑' : '');
+      }
+      if (dlg.open) drawLanguage();
       $('tab-node').textContent = s.nodeUpdate ? 'Node.js · ↑ ' + s.nodeUpdate : 'Node.js';
       if (dlg.open) {
         draw();

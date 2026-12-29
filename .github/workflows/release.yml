@@ -55,7 +55,14 @@ jobs:
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
       - name: macOS installer
         if: runner.os == 'macOS'
-        run: npm run dist:mac
+        shell: bash
+        run: |
+          # electron-builder resolves an empty certificate path to the working directory.
+          if [[ -z "${CSC_LINK:-}" ]]; then
+            unset CSC_LINK
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          npm run dist:mac
         env:
           CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
@@ -66,11 +73,24 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $setup = Get-ChildItem dist/JSAMPP-Offline-*.exe | Select-Object -First 1
+          $setup = Get-ChildItem outputs/JSAMPP-Offline-*.exe | Select-Object -First 1
           if (!$setup) { throw 'Offline installer missing' }
-          $dest = Join-Path $env:RUNNER_TEMP 'JSAMPPInstall'
-          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S /D=$dest" -Wait -PassThru
+          $dest = Join-Path $env:RUNNER_TEMP 'JSAMPP-ทดสอบ'
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S /currentuser /D=$dest" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Install failed: $($p.ExitCode)" }
+          $install = Get-Content (Join-Path $dest ".jsampp-install.json") -Raw | ConvertFrom-Json
+          $profileDir = Join-Path $env:APPDATA "JSAMPP Panel/installations/$($install.id)"
+          $settings = Get-Content (Join-Path $profileDir "settings.json") -Raw | ConvertFrom-Json
+          if ($settings.dataRoot -ne $dest) { throw "Expected data next to the panel" }
+          foreach ($name in @("htdocs", "mariadb/data", "mariadb/backups/scheduled", "nodejs", "admin", "logs", "plugins", "config", "php")) {
+            if (!(Test-Path -LiteralPath (Join-Path $settings.dataRoot $name) -PathType Container)) { throw "Missing folder $name" }
+          }
+          if ($settings.root -ne (Join-Path $settings.dataRoot "htdocs") -or (Get-ChildItem -LiteralPath $settings.root -Force)) {
+            throw "Fresh install must have an empty htdocs"
+          }
+          foreach ($name in @("admin/index.html", "admin/admin.js", "DB Studio.lnk", "mariadb/bin/mariadbd.exe", "php/php-cgi.exe", "config/paths.json")) {
+            if (!(Test-Path -LiteralPath (Join-Path $dest $name) -PathType Leaf)) { throw "Missing file $name" }
+          }
           $exe = Join-Path $dest 'JSAMPP Panel.exe'
           npm run test:packaged -- "$exe"
           if ($LASTEXITCODE -ne 0) { throw 'Installed app failed' }
@@ -81,7 +101,7 @@ jobs:
           set -euo pipefail
           mount="$RUNNER_TEMP/JSAMPP-mount"
           mkdir -p "$mount"
-          dmg=$(find dist -maxdepth 1 -name '*.dmg' -print -quit)
+          dmg=$(find outputs -maxdepth 1 -name '*.dmg' -print -quit)
           test -n "$dmg"
           hdiutil attach "$dmg" -nobrowse -mountpoint "$mount"
           trap 'hdiutil detach "$mount"' EXIT

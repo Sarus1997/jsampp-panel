@@ -17,32 +17,37 @@ const tmp = (t) => {
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   return d;
 };
-test("first launch seeds once and preserves existing projects and database", (t) => {
+test("fresh install prepares empty htdocs and repairs folders without changing existing data", (t) => {
   const d = tmp(t),
     data = path.join(d, "data"),
-    sample = path.join(d, "sample"),
+    userDir = path.join(d, "profile"),
     install = path.join(d, "app");
-  fs.mkdirSync(sample);
   fs.mkdirSync(install);
-  fs.writeFileSync(path.join(sample, "index.html"), "sample");
   const s = {};
   prepareLayout(s, {
     defaultRoot: data,
     installRoot: install,
-    samples: sample,
+    userDir,
   });
+  assert.equal(s.root, path.join(data, "htdocs"));
+  assert.deepEqual(fs.readdirSync(s.root), []);
+  for (const dir of ["runtime", "plugins", "logs", "node-runtimes", "local-ca"])
+    assert.ok(fs.statSync(path.join(userDir, dir)).isDirectory());
+  const scheduled = path.join(data, "mariadb", "backups", "scheduled");
+  fs.rmdirSync(scheduled);
   fs.writeFileSync(path.join(s.root, "index.html"), "user content");
-  fs.writeFileSync(path.join(data, "db.sql"), "user db");
+  fs.writeFileSync(path.join(data, "mariadb", "data", "db.sql"), "user db");
   prepareLayout(s, {
     defaultRoot: path.join(d, "other"),
     installRoot: install,
-    samples: sample,
+    userDir,
   });
   assert.equal(
     fs.readFileSync(path.join(s.root, "index.html"), "utf8"),
     "user content",
   );
-  assert.equal(fs.readFileSync(path.join(data, "db.sql"), "utf8"), "user db");
+  assert.equal(fs.readFileSync(path.join(data, "mariadb", "data", "db.sql"), "utf8"), "user db");
+  assert.ok(fs.statSync(scheduled).isDirectory());
   assert.throws(
     () => assertDataLocation(path.join(install, "data"), install),
     /inside/,
@@ -126,8 +131,8 @@ test("Windows release collection accepts both JSAMPP installers", {
   const names = ["Offline", "Online"].map(
     (kind) => `JSAMPP-${kind}-${version}-x64.exe`,
   );
-  fs.mkdirSync(path.join(cwd, "dist"));
-  for (const name of names) fs.writeFileSync(path.join(cwd, "dist", name), "");
+  fs.mkdirSync(path.join(cwd, "outputs"));
+  for (const name of names) fs.writeFileSync(path.join(cwd, "outputs", name), "");
   require("node:child_process").execFileSync(
     process.execPath, [require.resolve("../scripts/collect-release.js")], { cwd },
   );
@@ -160,5 +165,64 @@ test("Windows setup accepts Unicode folders and rejects relative paths and drive
   for (const value of ["../bad", path.parse(d).root]) {
     fs.writeFileSync(file, value, "utf16le");
     assert.throws(() => initialDataRoot(d, "default"), /Invalid/);
+  }
+});
+
+test("local Windows layout only serves htdocs and preserves data on reinitialization", t => {
+  const dir = tmp(t), base = path.join(dir, "Panel"), profile = path.join(dir, "profile");
+  const options = { installRoot: base, defaultRoot: base, userDir: profile, localFolders: true };
+  const { setupWindowsWorkspace } = require("../lib/windows-workspace");
+  const settings = prepareLayout({}, options);
+  setupWindowsWorkspace(base, settings, profile);
+  assert.deepEqual(fs.readdirSync(settings.root), []);
+  fs.writeFileSync(path.join(settings.root, "index.php"), "existing");
+  setupWindowsWorkspace(base, prepareLayout(settings, options), profile);
+  assert.equal(fs.readFileSync(path.join(settings.root, "index.php"), "utf8"), "existing");
+  for (const dir of ["admin","config","plugins","logs","nodejs","php","resources","mariadb/data"]) {
+    assert.throws(() => prepareLayout({ root: path.join(base,dir) }, options), /Only htdocs/);
+  }
+  const paths = JSON.parse(fs.readFileSync(path.join(base, "config", "paths.json")));
+  assert.equal(paths.web, settings.root);
+});
+
+test("setup retires old local files only on a fresh installation", t => {
+  const base = tmp(t), old = path.join(base, "htdocs");
+  const { installation } = require("../lib/windows-workspace");
+  fs.mkdirSync(old);
+  fs.writeFileSync(path.join(old, "old.php"), "old");
+  fs.writeFileSync(path.join(base, "admin-auth.json"), "legacy");
+  const profile = installation(base, "local");
+  const settings = prepareLayout({}, { defaultRoot: base, installRoot: base, localFolders: true });
+  assert.deepEqual(fs.readdirSync(settings.root), []);
+  assert.equal(fs.existsSync(path.join(base, "admin-auth.json")), false);
+  const saved = path.join(base, "previous-workspaces");
+  assert.equal(fs.readFileSync(path.join(saved, fs.readdirSync(saved)[0], "htdocs/old.php"), "utf8"), "old");
+  fs.writeFileSync(path.join(old, "new.php"), "new");
+  assert.deepEqual(installation(base, "local"), profile);
+  assert.deepEqual(installation(base, null), profile);
+  assert.ok(fs.existsSync(path.join(old, "new.php")));
+  fs.unlinkSync(path.join(base, ".jsampp-install.json"));
+  assert.notEqual(installation(base, "local").id, profile.id);
+  assert.ok(!fs.existsSync(path.join(old, "new.php")));
+});
+
+test("clean installation detaches legacy junctions without touching targets", { skip: process.platform !== "win32" }, t => {
+  const dir = tmp(t), base = path.join(dir, "Panel"), profile = path.join(dir, "profile");
+  const { setupWindowsWorkspace, installation } = require("../lib/windows-workspace");
+  fs.mkdirSync(path.join(base, "mariadb/bin"), { recursive: true });
+  const names = ["htdocs","mariadb/data","mariadb/backups","logs","plugins"];
+  for (const sub of names) {
+    const source = path.join(dir, "old", sub);
+    fs.mkdirSync(source, { recursive: true });
+    fs.writeFileSync(path.join(source, "keep"), "original");
+    fs.symlinkSync(source, path.join(base, sub), "junction");
+  }
+  installation(base, "local");
+  const settings = prepareLayout({}, { defaultRoot: base, installRoot: base, userDir: profile, localFolders: true });
+  setupWindowsWorkspace(base, settings, profile);
+  for (const sub of names) {
+    assert.ok(fs.lstatSync(path.join(base, sub)).isDirectory());
+    assert.equal(fs.existsSync(path.join(base, sub, "keep")), false);
+    assert.equal(fs.readFileSync(path.join(dir, "old", sub, "keep"), "utf8"), "original");
   }
 });

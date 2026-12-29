@@ -10,6 +10,47 @@ const { ServiceMonitor, usage, probe, options } = require("../lib/service-monito
 const { PanelServices, ActivityLog } = require("../lib/panel-services");
 const { Projects } = require("../lib/projects");
 
+test("runtime installer rejects invalid packages without activating them", {skip:process.platform !== "win32" || process.arch !== "x64"}, async t=>{
+  const {languageInstaller} = require("../lib/language-installer");
+  const base = fs.mkdtempSync(path.join(os.tmpdir(),"jsampp-languages-"));
+  t.after(()=>fs.rmSync(base,{recursive:true,force:true}));
+  const installer = languageInstaller(base,async () => "wrong");
+  await assert.rejects(installer.install("../bad"),/unavailable/);
+  for(const key of ["php","python"]){
+    if(installer.status(key).override) continue;
+    await assert.rejects(installer.install(key),/SHA-256/);
+    assert.equal(installer.status(key).managed,false);
+    assert.deepEqual(fs.readdirSync(path.join(base,"languages")),[]);
+  }
+});
+
+test("PHP releases require the exact Windows x64 series and a SHA-256 digest", async () => {
+  const {latestPackage} = require("../lib/language-installer");
+  const zip = {path:"php-8.5.19-Win32-vs17-x64.zip",sha256:"a".repeat(64)};
+  const read = async () => JSON.stringify({"8.5":{"ts-vs17-x64":{zip}}});
+  assert.equal((await latestPackage("php",read)).version,"8.5.19");
+  zip.path = "../"+zip.path;
+  await assert.rejects(latestPackage("php",read), /metadata/);
+  zip.path = "php-8.5.19-Win32-vs17-x64.zip";
+  zip.sha256 = "bad";
+  await assert.rejects(latestPackage("php",read), /metadata/);
+});
+
+test("Python looks up the highest stable patch and verifies the matching embed row", async () => {
+  const {latestPackage} = require("../lib/language-installer");
+  const link = v => '<a href="https://www.python.org/ftp/python/'+v+'/python-'+v+'-embed-amd64.zip">zip</a>';
+  const index = ["3.14.9","3.14.11","3.15.0","3.14.12rc1"].map(link).join("");
+  const row = v => '<tr><td>'+link(v)+'</td><td><code class="checksum">'+
+    "a".repeat(32)+"<wbr>"+"b".repeat(32)+'</code></td></tr>';
+  let detail = row("3.14.9");
+  const read = async url => url.endsWith("/windows/") ? index : detail;
+  await assert.rejects(latestPackage("python",read), /metadata/);
+  detail += row("3.14.11");
+  const pkg = await latestPackage("python",read);
+  assert.equal(pkg.version,"3.14.11");
+  assert.equal(pkg.digest,"a".repeat(32)+"b".repeat(32));
+});
+
 async function port() {
   const socket = net.createServer();
   await new Promise((ok, fail) => socket.once("error", fail).listen(0, "127.0.0.1", ok));
@@ -238,7 +279,14 @@ test("tray, login and sleep prevention require explicit choices and release on e
     Tray:class { setToolTip(){} on(){} setContextMenu(){} destroy(){calls.push("destroy");} },
     Menu:{buildFromTemplate:items=>items},
   };
-  const control = new PanelServices(electron,{},()=>{},()=>{},os.tmpdir());
+  const prefs = {};
+  const control = new PanelServices(electron,prefs,()=>{},()=>{},os.tmpdir());
+  control.set("python", true);
+  control.set("php", true);
+  control.set("php", false);
+  const reopened = new PanelServices(electron,JSON.parse(JSON.stringify(prefs)),()=>{},()=>{},os.tmpdir());
+  assert.equal(reopened.status().python,true);
+  assert.equal(reopened.status().php,false);
   control.power(true);
   assert.equal(control.status().awake,false);
   control.set("preventSleep",true);

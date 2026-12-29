@@ -8,8 +8,8 @@ if (!exe || !fs.existsSync(exe))
   throw Error("Usage: npm run test:packaged -- /path/to/installed/executable");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jsampp-packaged-"));
 const marker = path.join(tmp, "ok");
-const child = spawn(exe, ["--smoke-test"], {
-  stdio: "inherit",
+const child = spawn(path.resolve(exe), ["--smoke-test"], {
+  stdio: ["ignore", "pipe", "pipe"],
   env: {
     ...process.env,
     JSAMPP_PACKAGED_SMOKE: "1",
@@ -17,6 +17,8 @@ const child = spawn(exe, ["--smoke-test"], {
   },
   windowsHide: true,
 });
+child.stdout.pipe(process.stdout);
+child.stderr.pipe(process.stderr);
 const timer = setTimeout(() => {
   child.kill();
   process.exitCode = 1;
@@ -32,5 +34,8 @@ child.on("close", (code) => {
     fs.existsSync(marker) &&
     fs.readFileSync(marker, "utf8") === "JSAMPP_ELECTRON_SMOKE_OK";
   fs.rmSync(tmp, { recursive: true, force: true });
-  if (code !== 0 || !ok) process.exitCode = 1;
+  if (code !== 0 || !ok) {
+    console.error("Packaged smoke failed, exit code", code);
+    process.exitCode = 1;
+  }
 });

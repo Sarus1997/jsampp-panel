@@ -24,7 +24,7 @@ function source({ repo, version, filename, sha }) {
   const url = `https://github.com/${repo}/releases/download/v${version}/${filename}`;
   return `$ErrorActionPreference = 'Stop'\n$ProgressPreference = 'SilentlyContinue'\n$dir = Join-Path ([System.IO.Path]::GetTempPath()) ('JSAMPP-' + [Guid]::NewGuid().ToString('N'))\n$code = 1\ntry {\n  New-Item -ItemType Directory -Path $dir | Out-Null\n  $file = Join-Path $dir '${filename}'\n  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n  Write-Host 'Downloading verified JSAMPP ${version} package...'\n  Invoke-WebRequest -UseBasicParsing -Uri '${url}' -OutFile $file -TimeoutSec 1800\n  if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne '${sha}') { throw 'SHA-256 mismatch: installation cancelled.' }\n  Write-Host 'Checksum verified. Opening installer...'\n  $p = Start-Process -FilePath $file -Wait -PassThru\n  $code = $p.ExitCode\n} catch { Write-Host $_.Exception.Message; $code = 1 } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }\nexit $code\n`;
 }
-async function buildOnline({ repo, version, dist = "dist" }) {
+async function buildOnline({ repo, version, dist = require("../package.json").build.directories.output }) {
   const filename = `JSAMPP-Offline-${version}-x64.exe`,
     full = path.resolve(dist, filename);
   if (!fs.existsSync(full)) throw Error("Offline installer not found: " + full);

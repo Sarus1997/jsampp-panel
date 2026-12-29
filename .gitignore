@@ -1,6 +1,7 @@
 node_modules/
 runtime/
 dist/
+/outputs/
 # ข้อมูลส่วนตัว ห้ามขึ้น git
 htdocs/
 mariadb/
@@ -11,7 +12,6 @@ admin-auth.json
 **/jsampp-project.json
 **/JSAMPP-project.json
 
-!sample-htdocs/**/jsampp-project.json
 local-ca/
 node-runtimes/
 plugins/

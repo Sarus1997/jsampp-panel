@@ -9,7 +9,7 @@ const { Projects } = require('../lib/projects');
 test('managed Node projects can launch the local PHP CLI', {
   skip: process.platform !== 'win32' || !findCgi() || !fs.existsSync(path.join(path.dirname(findCgi()), 'php.exe')),
 }, () => {
-  const root = path.join(__dirname, '../sample-htdocs');
+  const root = __dirname;
   const projects = new Projects({root, port:8080});
   const {env, cwd} = projects.runtimeFor({dir:root}, {dir:'.', env:{}, port:9000});
   const result = require('node:child_process').execFileSync(process.execPath,
@@ -27,7 +27,7 @@ async function freePort() {
 }
 
 test('PHP is opt-in and accepts forms', async t => {
-  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'jsampp-php-'));
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'jsampp-php-ทดสอบ '));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'site'));
   fs.writeFileSync(path.join(root, 'site/jsadmin.json'), '{"mode":"php"}');
@@ -112,6 +112,54 @@ test('Node only, PHP and standalone DB Studio have independent routes', async t 
     ctrl.setPortal(null);
     assert.equal(await (await fetch(ctrl.adminUrl)).text(),'studio');
   }
+});
+
+test('dedicated PHP root runs only index.php, reads live DB port and respects explicit config', { skip: !findCgi() }, async t => {
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'jsampp-root-'));
+  t.after(() => fs.rmSync(root, {recursive:true, force:true}));
+  fs.writeFileSync(path.join(root,'index.php'), '<?php echo getenv("JSAMPP_DB_HOST"),":",getenv("JSAMPP_DB_PORT"),"/",$_GET["q"] ?? "";');
+  fs.writeFileSync(path.join(root,'other.php'), '<?php echo "unconfigured";');
+  fs.writeFileSync(path.join(root,'index.js'), 'echo("node only")');
+  let dbPort = 3307;
+  const phpPort = await freePort();
+  const php = createJsServer({root, port:phpPort, phpOnly:true, mariadb:{ info:()=>({port:dbPort}) }});
+  await php.start();
+  t.after(()=>php.stop());
+  const webPort = await freePort();
+  const node = createJsServer({root, port:webPort, nodeOnly:true});
+  await node.start();
+  t.after(()=>node.stop());
+  const base = 'http://localhost:' + phpPort;
+  const web = 'http://localhost:' + webPort;
+  assert.equal(await (await fetch(base + '/?q=ok')).text(), '127.0.0.1:3307/ok');
+  dbPort = 3308;
+  assert.equal(await (await fetch(base + '/index.php')).text(), '127.0.0.1:3308/');
+  for (const name of ['/index.js','/other.php']) assert.equal((await fetch(base+name)).status,404);
+  assert.equal(await (await fetch(web)).text(),'node only');
+  assert.equal((await fetch(web+'/index.php')).status,404);
+  assert.equal((await fetch(web+'/%zz')).status,400);
+  fs.unlinkSync(path.join(root,'index.js'));
+  assert.match(await (await fetch(web)).text(),/Node\.js/);
+  fs.writeFileSync(path.join(root,'jsadmin.json'),'{"mode":"static"}');
+  assert.equal((await fetch(base+'/index.php')).status,404);
+  await php.stop();
+  assert.equal((await fetch(web+'/index.php')).status,404);
+});
+
+test('MariaDB offers a free port without modifying settings or starting a second server', async t=>{
+  const {MariaDb} = require('../lib/mariadb');
+  const server = require('node:net').createServer(s=>s.destroy());
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  t.after(()=>server.close());
+  const current = server.address().port;
+  const db = new MariaDb({settings:{mariadbPort:current},dataRoot:__dirname,log(){}});
+  db.installed = ()=>true;
+  const suggested = await db.suggestPort([3307,3308]);
+  assert.ok(suggested >= 3309 && suggested <= 3326);
+  assert.equal(db.port, current);
+  await assert.rejects(db.start(),/ถูกใช้งาน/);
+  assert.equal(db.proc,null);
+  assert.equal(db.starting,false);
 });
 
 const {findApache,apacheProxy}=require('../lib/apache');

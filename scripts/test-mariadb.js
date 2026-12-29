@@ -33,7 +33,7 @@ async function run() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jsampp-mariadb-e2e-"));
   const root = path.join(tmp, "htdocs");
   fs.mkdirSync(root);
-  const id = "fullstack-demo";
+  const id = "test-app";
   const project = path.join(root, id);
   const dbPort = Number(process.env.JSAMPP_E2E_DB_PORT || 3306),
     dbPass = process.env.JSAMPP_E2E_DB_PASSWORD;
@@ -51,12 +51,18 @@ async function run() {
     password: () => dbPass,
     basedir: () => process.env.JSAMPP_E2E_MARIADB_BASE || "/usr",
   };
-  let provision, p, w;
+  let provision, p, w, php;
   try {
-    fs.cpSync(path.join(__dirname, "..", "sample-htdocs", id), project, {
-      recursive: true,
-    });
-    // Use the repository's mysql2 dependency from the temporary demo backend.
+    fs.mkdirSync(path.join(project, "backend"), { recursive: true });
+    fs.mkdirSync(path.join(project, "frontend"));
+    fs.writeFileSync(path.join(project, "frontend", "index.html"), "<h1>JSAMPP</h1>");
+    fs.writeFileSync(path.join(project, "backend", "package.json"), JSON.stringify({
+      name: "integration-api", private: true, scripts: { start: "node server.js" },
+    }));
+    fs.writeFileSync(path.join(project, "jsampp-project.json"), JSON.stringify({
+      services: [{ role: "backend", dir: "backend", script: "start", port: 24101, install: false }],
+      publicDir: "frontend", spa: true, apiPrefix: "/api", mount: "host", keepPrefix: false,
+    }));
     const api = require.resolve("./fixtures/mariadb-api");
     fs.writeFileSync(
       path.join(project, "backend", "server.js"),
@@ -68,7 +74,7 @@ async function run() {
     for (const s of cfg.services) s.port = await free();
     p.save(id, cfg);
     provision = await provisionProjectDb(p, maria, id, "backend");
-    w = createJsServer({ root, port: wp, projects: p });
+    w = createJsServer({ root, port: wp, projects: p, nodeOnly: true });
     await w.start();
     await p.start(id, { trust: true });
     const deadline = Date.now() + 300000;
@@ -113,6 +119,36 @@ async function run() {
     const list = await request("/api/todos");
     assert.equal(list.status, 200, list.body);
     assert.ok(JSON.parse(list.body).some((x) => x.title === title));
+    if (process.env.JSAMPP_E2E_PHP === "yes") {
+      const phpPort = await free();
+      // Use the same disposable, scoped account as Node. Keep it outside htdocs.
+      const { DB_NAME, DB_USER, DB_PASSWORD } = p.get(id).config.services[0].env;
+      fs.writeFileSync(path.join(tmp, "db.json"), JSON.stringify({ DB_NAME, DB_USER, DB_PASSWORD }), { mode: 0o600 });
+      fs.writeFileSync(path.join(root, "index.php"), `<?php
+        $cfg = json_decode(file_get_contents(dirname(__DIR__).'/db.json'), true);
+        $host = getenv('JSAMPP_DB_HOST');
+        $port = (int)getenv('JSAMPP_DB_PORT');
+        $pdo = new PDO("mysql:host=$host;port=$port;dbname=".$cfg['DB_NAME'].";charset=utf8mb4",
+          $cfg['DB_USER'], $cfg['DB_PASSWORD']);
+        if (isset($_POST['title'])) {
+          $pdo->prepare("INSERT INTO todos (title) VALUES (?)")->execute([$_POST['title']]);
+        }
+        $db = new mysqli($host, $cfg['DB_USER'], $cfg['DB_PASSWORD'], $cfg['DB_NAME'], $port);
+        $db->set_charset('utf8mb4');
+        echo json_encode($db->query("SELECT title FROM todos")->fetch_all(MYSQLI_ASSOC));
+      `);
+      php = createJsServer({ root, port:phpPort, phpOnly:true, mariadb:{ info:() => ({ port:dbPort }) }, log:console.log });
+      await php.start();
+      const base = "http://localhost:" + phpPort + "/";
+      const phpTitle = "เขียนจาก PHP ✓";
+      const response = await fetch(base, { method:"POST", body:new URLSearchParams({ title:phpTitle }) });
+      assert.equal(response.status, 200);
+      assert.ok((await response.json()).some(row => row.title === title));
+      assert.ok(JSON.parse((await request("/api/todos")).body).some(row => row.title === phpTitle));
+      await php.stop();
+      assert.equal((await request("/api/todos")).status, 200);
+      console.log("NODE + PHP PDO + MYSQLI + MARIADB OK");
+    }
     const c = await connect();
     try {
       const [rows] = await c.query(
@@ -147,6 +183,7 @@ async function run() {
     assert.equal((await request("/api/todos")).status, 503);
     console.log("FULLSTACK + MARIADB E2E OK");
   } finally {
+    await php?.stop();
     await p?.stopAll();
     await w?.stop();
     if (provision) {

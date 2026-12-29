@@ -45,6 +45,12 @@ async function run() {
         fs.rmSync(path.join(stage, 'downloads'), { recursive: true, force: true });
       } else console.log('MariaDB not bundled on this platform; see installation guide.');
     }
+    if (!core && target === "win") {
+      const db = findMariadb([stage]);
+      if (!db) throw Error("Windows full release requires MariaDB");
+      await require("./bundle-php").bundlePhp(stage, db.base);
+    }
+    const localFolders = target === "win" && !core && !portable;
     const profile = core ? 'core' : supported().mariadb ? 'full' : 'node-bundled';
     fs.writeFileSync(
       infoFile,
@@ -52,7 +58,7 @@ async function run() {
         {
           repository: repo,
           channel: 'stable',
-          profile,
+          profile, localFolders,
           nodeVersion: core ? null : nodeVersion,
           mariadb: findMariadb([stage])?.version || null,
         },
@@ -61,7 +67,7 @@ async function run() {
       ),
     );
     const config = structuredClone(pkg.build);
-    config.directories = { output: 'dist' };
+    if (localFolders) require("./windows-layout").windowsLayout(config, stage, nodeVersion, findMariadb([stage]));
     if (repo) {
       const [owner, name] = repo.split('/');
       config.publish = [{ provider: 'github', owner, repo: name }];
@@ -93,7 +99,7 @@ async function run() {
       await require('./online-installer').buildOnline({
         repo,
         version: pkg.version,
-        dist: path.join(root, 'dist'),
+        dist: path.join(root, config.directories.output),
       });
   } finally {
     fs.writeFileSync(infoFile, original);

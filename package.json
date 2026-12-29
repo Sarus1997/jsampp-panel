@@ -1,11 +1,15 @@
 {
   "name": "jsampp",
   "productName": "JSAMPP Panel",
-  "version": "2.6.2",
+  "version": "2.6.5",
   "description": "JSAMPP Panel",
+  "author": { "name": "S2R Labs" },
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "start:node": "electron . --start-node",
+    "start:python": "electron . --start-python",
+    "start:php": "electron . --start-php",
     "setup": "node scripts/setup.js",
     "verify:win": "node scripts/verify-win.js",
     "dist": "node scripts/build-release.js win",
@@ -28,14 +32,15 @@
   },
   "build": {
     "appId": "local.jsampp.panel",
+    "directories": { "output": "outputs" },
     "files": [
       "main.js",
       "preload.js",
       "server-core.js",
       "lib/**",
+      "scripts/setup-php.js",
       "admin/**",
       "renderer/**",
-      "sample-htdocs/**",
       "build/icon-macos.png",
       "portal/**",
       "release-info.json"
