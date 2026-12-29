@@ -1,4 +1,4 @@
-**2.6.1** · [Windows build and runtime management guide (ไทย)](START-HERE.th.md) · Run `npm ci` then `npm run dist` on Windows x64. See Updates → Node.js for project defaults and downloads.
+**2.6.2** · [Windows build and runtime management guide (ไทย)](START-HERE.th.md) · Run `npm ci` then `npm run dist` on Windows x64. See Updates → Node.js for project defaults and downloads.
 
 **Host multiple websites on this PC** in Project Portal. For each production Node project or static site, choose Share website, an IPv4 address and a unique port. Pause and resume access per site or as a group. A group resume preserves individual pauses. Stop sharing to close the site's listener and temporary public link. Sharing starts off each time you launch JSAMPP. [Network setup and limitations (ไทย)](README.th.md)
 

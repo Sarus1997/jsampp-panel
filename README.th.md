@@ -1,4 +1,4 @@
-**2.6.1** · [เริ่มที่นี่ วิธี build บน Windows และจัดการ Node.js กับ MariaDB](START-HERE.th.md)
+**2.6.2** · [เริ่มที่นี่ วิธี build บน Windows และจัดการ Node.js กับ MariaDB](START-HERE.th.md)
 
 [เลือกโหมดและเปิดเว็บ PHP](#php-บน-localhost) · [DB Studio](#db-admin--ฟังก์ชัน) · [English](README.md)
 

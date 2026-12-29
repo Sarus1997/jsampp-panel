@@ -1,7 +1,7 @@
 {
   "name": "jsampp",
   "productName": "JSAMPP Panel",
-  "version": "2.6.1",
+  "version": "2.6.2",
   "description": "JSAMPP Panel",
   "main": "main.js",
   "scripts": {
@@ -49,7 +49,12 @@
     "extraResources": [
       {
         "from": "release-runtime",
-        "to": "runtime"
+        "to": "runtime",
+        "filter": [
+          "**/*",
+          "!mariadb-*/**/*.pdb",
+          "!mariadb-*/**/*.lib"
+        ]
       }
     ],
     "asarUnpack": [
@@ -76,7 +81,8 @@
       "deleteAppDataOnUninstall": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "artifactName": "JSAMPP-Offline-${version}-${arch}.${ext}"
+      "artifactName": "JSAMPP-Offline-${version}-${arch}.${ext}",
+      "differentialPackage": false
     },
     "portable": {
       "artifactName": "JSAMPP-Portable-${version}-${arch}.${ext}"
