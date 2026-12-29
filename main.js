@@ -354,6 +354,7 @@ const startServer = trackService(async (port) => {
     });
     c = await ensureControl();
     c.setPortal(p, {
+        localPorts: () => ({php:phpServer && settings.phpPort, python:python && settings.pythonPort}),
         manageNode,
         runtimes,
         backup,
@@ -662,15 +663,19 @@ ipcMain.handle("release:open", async () => {
 ipcMain.handle("data:open", () => shell.openPath(settings.dataRoot));
 ipcMain.handle("server:start", (_e, port) => startServer(port));
 ipcMain.handle("server:stop", () => stopServer());
-ipcMain.handle("portal:open", async (_e, port = settings.port) => {
+async function openPortal(port = settings.port) {
   if (webTransition || quitting) return { ok: false, error: "Server is busy" };
   if (!server) {
     const r = await startServer(port);
     if (!r.ok) return r;
   }
-  await shell.openExternal(control.url);
+  // Force a fresh navigation even when the browser reuses a stale Portal tab.
+  const launch = new URL(control.url);
+  launch.searchParams.set("launch", String(Date.now()));
+  await shell.openExternal(launch.href);
   return { ok: true };
-});
+}
+ipcMain.handle("portal:open", (_e, port) => openPortal(port));
 ipcMain.handle("admin:port", (_e, value) => {
   const n = Number(value);
   if (
@@ -1202,16 +1207,18 @@ function showPanel() {
 }
 // A command-line launch selects services for this session only. A second
 // invocation joins the open panel instead of competing for its ports.
-const requestedServices = new Set(process.argv.filter(a => a === "--start-node" || a === "--start-php" || a === "--start-python"));
+const serviceFlag = a => ["--start-node","--start-php","--start-python","--open-portal"].includes(a);
+const requestedServices = new Set(process.argv.filter(serviceFlag));
 async function startRequested(flags) {
   if (flags.has("--start-node")) await startServer(settings.port);
   if (flags.has("--start-python")) await startPython(settings.pythonPort);
   if (flags.has("--start-php")) await startPhp(settings.phpPort);
+  if (flags.has("--open-portal")) await openPortal();
 }
 app.on("second-instance", (_event, argv) => {
   showPanel();
   if (maria && argv.includes("--db-studio")) launchStudio();
-  const flags = argv.filter(a => a === "--start-node" || a === "--start-php" || a === "--start-python");
+  const flags = argv.filter(serviceFlag);
   if (win) startRequested(new Set(flags)).catch(fail);
   else for (const flag of flags) requestedServices.add(flag);
 });

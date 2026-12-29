@@ -101,6 +101,7 @@ test("project supervisor, routing, portal authentication and filesystem protecti
   });
   const c = createControlServer({
     port: ap,
+    extensions: {localPorts: () => ({php:8182})},
     projects: m,
     adminDir: root,
     log: () => { },
@@ -128,6 +129,18 @@ test("project supervisor, routing, portal authentication and filesystem protecti
     assert.equal(m.get("split").config.services.length, 2);
     assert.equal(m.get("combined").config.services[0].role, "app");
     assert.equal(m.get("static").config.publicDir, ".");
+  });
+  await t.test("Portal lists local sites and empty folders without adding Node routes", async () => {
+    for (const dir of ["test php","next-js","python"]) fs.mkdirSync(path.join(root,dir));
+    fs.writeFileSync(path.join(root,"test php","index.php"),"");
+    fs.writeFileSync(path.join(root,"python","app.py"),"");
+    const result = await fetch(new URL("/portal/api/projects",c.url), {headers:auth});
+    const {projects} = await result.json();
+    assert.equal(projects.find(p=>p.name==="test php").url,"http://localhost:8182/test%20php/");
+    assert.equal(projects.find(p=>p.name==="python").state,"stopped");
+    assert.equal(projects.find(p=>p.name==="next-js").localKind,"empty");
+    assert.equal(m.scan().length,3);
+    assert.throws(()=>m.get("test php"),/not found/);
   });
   await t.test("reject unauthorized portal and wrong host/origin", async () => {
     assert.equal(

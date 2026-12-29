@@ -13,8 +13,8 @@ function showAuthorizationHint() {
         node(
             "div",
             L(
-                "เปิด Project Portal จากหน้าต่าง JSAMPP Panel เพื่อยืนยันสิทธิ์",
-                "Open Project Portal from JSAMPP Panel to authorize this session.",
+                "กลับไปที่ JSAMPP Panel กด “เปิด Portal” แล้วใช้แท็บที่เปิดใหม่",
+                "Click Open Portal in JSAMPP Panel and use the newly opened tab.",
             ),
             "empty",
         ),
@@ -23,9 +23,14 @@ function showAuthorizationHint() {
 const $ = (id) => document.getElementById(id);
 let token = location.hash.slice(1);
 if (/^[a-f0-9]{64}$/.test(token)) {
-    sessionStorage.setItem("jsampp.portal", token);
+    try { sessionStorage.setItem("jsampp.portal", token); } catch { /* private browsing */ }
     history.replaceState(null, "", location.pathname);
-} else token = sessionStorage.getItem("jsampp.portal") || "";
+} else {
+    try { token = sessionStorage.getItem("jsampp.portal") || ""; } catch { token = ""; }
+}
+window.addEventListener?.("hashchange", () => {
+    if (/^#[a-f0-9]{64}$/.test(location.hash)) location.reload();
+});
 let items = [],
     runningOnly = false,
     editing = null,
@@ -66,15 +71,17 @@ async function api(route, body) {
         ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const d = await r.json();
+    if (r.status === 401) {
+        loaded = false;
+        items = [];
+        token = "";
+        try { sessionStorage.removeItem("jsampp.portal"); } catch {}
+        for (const id of ["total","running","services"]) $(id).textContent = "—";
+        showAuthorizationHint();
+        throw Error(L("เซสชัน Portal หมดอายุหรือยังไม่ได้ยืนยันสิทธิ์", "Portal session expired or not authorized"));
+    }
     if (!r.ok)
-        throw Error(
-            r.status === 401
-                ? L(
-                    "โปรดเปิด Portal จาก JSAMPP Panel อีกครั้ง",
-                    "Please reopen Portal from JSAMPP Panel.",
-                )
-                : d.error || L("คำขอล้มเหลว", "Request failed"),
-        );
+        throw Error(d.error || L("คำขอล้มเหลว", "Request failed"));
     return d;
 }
 function drawLogs(p) {
@@ -505,7 +512,7 @@ function refresh() {
             }
         } catch (e) {
             notice(e.message);
-            if (!loaded) showAuthorizationHint();
+            if (!loaded && !token) showAuthorizationHint();
         } finally {
             refreshPromise = null;
         }
@@ -557,6 +564,7 @@ function render() {
         running: L("กำลังทำงาน", "Running"),
         starting: L("กำลังเริ่ม", "Starting"),
         stopped: L("หยุดอยู่", "Stopped"),
+        incomplete: L("ยังไม่พร้อม", "Incomplete"),
         stopping: L("กำลังหยุด", "Stopping"),
         static: L("Static · พร้อมใช้", "Static · Ready"),
         error: L("ผิดพลาด", "Error"),
@@ -592,6 +600,8 @@ function render() {
             node("h3", p.name),
             node(
                 "small",
+                (p.localKind === "empty" ? L("โฟลเดอร์ว่าง","Empty folder") :
+                 p.localKind === "folder" ? L("โฟลเดอร์","Folder") : p.localKind) ||
                 p.config.services?.map((s) => s.framework).join(" + ") ||
                 L("เว็บไซต์แบบสแตติก", "Static website"),
             ),
@@ -608,6 +618,24 @@ function render() {
         );
         top.append(node("div", "▰", "folder-icon"), name, status);
         card.append(top);
+        if (p.localKind) {
+            if (p.url) {
+                const actions = node("div", undefined, "actions");
+                const link = node("a", L("เปิดเว็บไซต์", "Open website"), "button primary");
+                link.href = p.url;
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                actions.append(link);
+                card.append(node("div", p.url, "service-row"), actions);
+            } else {
+                const hint = p.state === "incomplete"
+                    ? L("ยังไม่พบไฟล์เริ่มต้น เช่น package.json, index.php หรือ index.html", "No entry point found. Check package.json, index.php or index.html.")
+                    : L("กดเริ่มที่แถว " + p.localKind + " ใน Panel", "Start " + p.localKind + " in the panel.");
+                card.append(node("div", hint, "hint"));
+            }
+            grid.append(card);
+            continue;
+        }
         for (const s of p.config.services || []) {
             const row = node("div", undefined, "service-row");
             const proc = p.processes.find((x) => x.role === s.role);
