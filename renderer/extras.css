@@ -427,20 +427,20 @@ button.link-btn {
   padding-inline: 4px;
 }
 
-#php-engine, #node-toggle {
+#php-engine, #web-mode {
   width: 124px;
   flex: none;
   font: inherit;
   font-size: 12px;
   padding-inline: 6px;
-}
-#php-engine {
   height: 25px;
   color: inherit;
   background: var(--surface);
   border: 1px solid var(--sep);
   border-radius: 6px;
 }
+#web-mode:enabled, #php-engine:enabled { cursor: pointer; }
+#web-mode:disabled, #php-engine:disabled { opacity: .65; }
 #php-toggle,
 #web-toggle,
 #maria-toggle {

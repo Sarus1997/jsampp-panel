@@ -6,6 +6,7 @@ const path = require("node:path");
 const os = require("node:os");
 const {
   prepareLayout,
+  initialDataRoot,
   assertDataLocation,
   atomicJson,
 } = require("../lib/install-layout");
@@ -146,4 +147,18 @@ test("web root cannot expose workspace data or private runtime directories", (t)
     assertWebRoot(path.join(data, "htdocs"), data, null),
     path.join(data, "htdocs"),
   );
+});
+
+test("Windows setup accepts Unicode folders and rejects relative paths and drive roots", (t) => {
+  const d = tmp(t), file = path.join(d, "initial-data-dir.txt");
+  const data = path.join(d, "ข้อมูล JSAMPP");
+  assert.equal(initialDataRoot(d, "default"), "default");
+  for (const value of [data, "\uFEFF" + data]) {
+    fs.writeFileSync(file, value, "utf16le");
+    assert.equal(initialDataRoot(d, "default"), data);
+  }
+  for (const value of ["../bad", path.parse(d).root]) {
+    fs.writeFileSync(file, value, "utf16le");
+    assert.throws(() => initialDataRoot(d, "default"), /Invalid/);
+  }
 });

@@ -127,7 +127,10 @@
             <span data-i18n="portLabel">พอร์ต</span>
             <input id="web-port" type="number" min="1" max="65535" value="8080">
           </label>
-          <button id="node-toggle" data-i18n="nodeOnly">เฉพาะ Node.js</button>
+          <select id="web-mode" aria-labelledby="web-title" data-i18n-title="webMode" title="โหมดเว็บเซิร์ฟเวอร์">
+            <option value="mixed">Node.js + PHP</option>
+            <option value="node" data-i18n="nodeOnly">เฉพาะ Node.js</option>
+          </select>
           <button id="web-toggle" class="primary">เริ่ม</button>
           <button id="web-open" disabled data-i18n="openBrowser">เปิดในเบราว์เซอร์</button>
         </section>

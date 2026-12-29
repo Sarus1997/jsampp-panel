@@ -1,4 +1,4 @@
-**2.6.0** · [Windows build and runtime management guide (ไทย)](START-HERE.th.md) · Run `npm ci` then `npm run dist` on Windows x64. See Updates → Node.js for project defaults and downloads.
+**2.6.1** · [Windows build and runtime management guide (ไทย)](START-HERE.th.md) · Run `npm ci` then `npm run dist` on Windows x64. See Updates → Node.js for project defaults and downloads.
 
 **Host multiple websites on this PC** in Project Portal. For each production Node project or static site, choose Share website, an IPv4 address and a unique port. Pause and resume access per site or as a group. A group resume preserves individual pauses. Stop sharing to close the site's listener and temporary public link. Sharing starts off each time you launch JSAMPP. [Network setup and limitations (ไทย)](README.th.md)
 
@@ -145,9 +145,9 @@ $pdo = new PDO(
 | Uploads fail or PHP returns 502/504 | Check the panel log and `php.ini`. The CGI bridge limits request bodies to 16 MiB, output to 32 MiB and execution to 30 seconds. PHP settings may impose lower limits. |
 
 ## Where your projects live
-**Data location:** when run from the program folder (`Start-JSAMPP.bat` or `npm start`), `htdocs/` and `mariadb/` live inside it, and JSAMPP leaves existing data in place. Check the selected web folder before copying projects. Setup.exe installs keep using `Documents/JSAdmin`.
+**Data location:** when run from the program folder (`Start-JSAMPP.bat` or `npm start`), `htdocs/` and `mariadb/` live inside it, and JSAMPP leaves existing data in place. Check the selected web folder before copying projects.
 
-Setup.exe installs: `Documents/JSAdmin/htdocs/` (with OneDrive it may be under `OneDrive/Documents`). The folder and sample files are created by the Windows installer and on app start. A folder that already has files is left untouched. Use **Change folder** in the app to use another location.
+Windows Setup lets you choose the program drive and folder. For a fresh installation for your account, choose a separate writable folder for htdocs and MariaDB. The default is Documents/JSAdmin. All-users installs use each account’s default. Upgrades preserve saved paths. Uninstall keeps separate data.
 
 Managed npm/static projects use the Project Portal, usually with their own `.localhost` hostname; legacy JSAMPP scripts keep the previous path routing. An optional `jsadmin.json` in it changes how it is served:
 

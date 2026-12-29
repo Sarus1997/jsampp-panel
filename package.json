@@ -1,7 +1,7 @@
 {
   "name": "jsampp",
   "productName": "JSAMPP Panel",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "description": "JSAMPP Panel",
   "main": "main.js",
   "scripts": {
@@ -72,7 +72,7 @@
     "nsis": {
       "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": false,
+      "allowToChangeInstallationDirectory": true,
       "deleteAppDataOnUninstall": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,

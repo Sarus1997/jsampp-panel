@@ -4,7 +4,7 @@ const E = {
   installCard: $('install-card'), installText: $('install-text'), installBar: $('install-bar'), installBtn: $('install-btn'),
   updateCard: $('update-card'), updateTitle: $('update-title'), updateDot: $('update-dot'),
   error: $('error'), root: $('root'), log: $('log'),
-  web: { lamp: $('web-lamp'), text: $('web-text'), port: $('web-port'), toggle: $('web-toggle'), open: $('web-open') },
+  web: { mode: $('web-mode'), lamp: $('web-lamp'), text: $('web-text'), port: $('web-port'), toggle: $('web-toggle'), open: $('web-open') },
   php: { lamp: $('php-lamp'), text: $('php-text'), port: $('php-port'), toggle: $('php-toggle'), open: $('php-open') },
   maria: { lamp: $('maria-lamp'), text: $('maria-text'), port: $('maria-port'), toggle: $('maria-toggle') },
   admin: { lamp: $('admin-lamp'), text: $('admin-text'), open: $('admin-open') },
@@ -37,6 +37,7 @@ const upText = (since) => (since ? ` · ${window.fmtUptime(Date.now() - since)}`
 
 function render(s) {
   $('about-version').textContent = s.appVersion || "";
+  const previousWeb = S?.web;
   S = s;
   const { web, php, mariadb: m } = s;
   const webBusy = busy.has('web') || busy.has('all') || !!web.transition;
@@ -47,11 +48,11 @@ function render(s) {
   const webTxt = web.transition === 'starting' ? T('stStarting') : web.transition === 'stopping' ? T('stStopping') : web.running ? T('stWebRun', { url: webUrl }) + upText(web.since) : T('stStopped');
   lamp(E.web.lamp, web.running, webBusy, webTxt);
   E.web.text.textContent = webTxt;
-  if (!E.web.port.matches(':focus') || web.running) E.web.port.value = web.port;
+  if (web.running || (!E.web.port.matches(':focus') && previousWeb?.port !== web.port)) E.web.port.value = web.port;
   E.web.port.disabled = web.running || webBusy;
-  $('web-title').textContent = T(web.nodeOnly ? 'nodeTitle' : 'webTitle');
-  $('node-toggle').disabled = webBusy || web.running;
-  $('node-toggle').hidden = web.running;
+  if (web.running || !previousWeb) E.web.mode.value = web.nodeOnly ? 'node' : 'mixed';
+  E.web.mode.disabled = webBusy || web.running;
+  updateWebTitle();
   E.web.toggle.disabled = webBusy;
   E.web.toggle.textContent = web.running ? T('btnStop') : T('btnStart');
   E.web.toggle.classList.toggle('stop', web.running);
@@ -183,8 +184,14 @@ function wireToggle(key, btn, isRunning, start, stop) {
   });
 }
 $('php-engine').addEventListener('change', () => { selectedEngine = $('php-engine').value; });
-wireToggle('web', $('node-toggle'), () => false, () => window.api.startWeb(E.web.port.value, 'node'));
-wireToggle('web', E.web.toggle, () => S.web.running, () => window.api.startWeb(E.web.port.value), () => window.api.stopWeb());
+function updateWebTitle() {
+  $('web-title').textContent = T(E.web.mode.value === 'node' ? 'nodeTitle' : 'webTitle');
+}
+function startSelectedWeb(port) {
+  return window.api.startWeb(port, E.web.mode.value);
+}
+E.web.mode.addEventListener('change', updateWebTitle);
+wireToggle('web', E.web.toggle, () => S.web.running, () => startSelectedWeb(E.web.port.value), () => window.api.stopWeb());
 wireToggle('php', E.php.toggle, () => S.php.running, () => window.api.startPhp(E.php.port.value, selectedEngine), () => window.api.stopPhp());
 wireToggle('maria', E.maria.toggle, () => S.mariadb.running, () => window.api.startMaria(E.maria.port.value), () => window.api.stopMaria());
 
@@ -198,7 +205,7 @@ async function runAll(start) {
   try {
     const jobs = [];
     if (start) {
-      if (!S.web.running) jobs.push(window.api.startWeb(webPort));
+      if (!S.web.running) jobs.push(startSelectedWeb(webPort));
       if (S.php.installed && !S.php.running) jobs.push(window.api.startPhp(phpPort, selectedEngine));
       if (S.mariadb.installed && !S.mariadb.running && !S.mariadb.starting) jobs.push(window.api.startMaria(mariaPort));
     } else {

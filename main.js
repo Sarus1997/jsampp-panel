@@ -68,6 +68,7 @@ const { Plugins } = require("./lib/plugins");
 const { provisionProjectDb } = require("./lib/project-db");
 const {
   prepareLayout,
+  initialDataRoot,
   assertWebRoot,
   atomicJson,
 } = require("./lib/install-layout");
@@ -146,7 +147,10 @@ function loadSettings() {
     if (e.code !== "ENOENT") throw e;
   }
   prepareLayout(settings, {
-    defaultRoot: defaultDataRoot(),
+    defaultRoot: app.isPackaged && process.platform === "win32" &&
+      !smokeRoot && !settings.dataRoot && !fs.existsSync(settingsFile())
+      ? initialDataRoot(app.getPath("userData"), defaultDataRoot())
+      : defaultDataRoot(),
     installRoot: installedRoot(),
     samples: path.join(__dirname, "sample-htdocs"),
     privateRoots: [app.getPath("userData")],
@@ -1124,12 +1128,18 @@ app.whenReady().then(() => {
         const wp = await getPort();
         await win.webContents.executeJavaScript(`
           document.getElementById("web-port").value = ${wp};
-          document.getElementById("node-toggle").click();
+          const mode = document.getElementById("web-mode");
+          mode.value = "node";
+          mode.dispatchEvent(new Event("change", { bubbles: true }));
+        `);
+        if (server || webTransition) throw Error("Selecting a mode started the web server");
+        await win.webContents.executeJavaScript(`
+          document.getElementById("web-toggle").click();
         `);
         for (let i=0; i<100 && (!server || webTransition); i++)
           await new Promise(resolve => setTimeout(resolve,50));
         if (!server || !nodeOnly || phpServer || maria.running)
-          throw Error("Node-only button started the wrong services");
+          throw Error("Node-only mode started the wrong services");
         if ((await fetch("http://localhost:" + wp + "/php-demo/")).status !== 404)
           throw Error("Node-only mode exposed PHP");
         if (findCgi()) {

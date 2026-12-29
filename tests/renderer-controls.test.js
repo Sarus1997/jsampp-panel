@@ -90,6 +90,32 @@ test('failed start and thrown IPC error both allow retry', async () => {
   assert.equal(p.state.web.running,true);
 });
 
+test('Web mode selection waits for Start and survives status updates', async () => {
+  const p=await panel(), mode=p.el('web-mode'), port=p.el('web-port');
+  port.value='9091';
+  mode.value='node'; mode.change(); p.publish();
+  assert.equal(mode.value,'node');
+  assert.equal(port.value,'9091');
+  assert.deepEqual(p.calls,[]);
+  const start=p.api.startWeb, modes=[];
+  p.api.startWeb=(value, selected)=>{
+    modes.push(selected);
+    p.state.web.nodeOnly=selected==='node';
+    return start(value);
+  };
+  const pending=p.click('start-all');
+  assert.equal(mode.disabled,true);
+  await pending;
+  assert.deepEqual(modes,['node']);
+  assert.equal(p.state.web.port,9091);
+  await p.click('stop-all');
+  mode.value='mixed'; mode.change();
+  assert.equal(p.el('web-title').textContent,'webTitle');
+  assert.equal(p.state.web.running,false);
+  await p.click('web-toggle');
+  assert.deepEqual(modes,['node','mixed']);
+});
+
 test('Start All preserves edited ports and blocks concurrent web actions', async () => {
   const p=await panel();
   p.el('web-port').value='9090'; p.el('php-port').value='9092'; p.el('maria-port').value='3307';
@@ -181,7 +207,14 @@ test('Node only uses web port and DB Admin starts MariaDB only when needed',asyn
   let opened=0;
   p.api.openDbAdmin=async()=>{opened++;return {ok:true}};
   assert.equal(p.el('admin-open').disabled,true);
-  await p.click('node-toggle');
+  const mode=p.el('web-mode');
+  assert.equal(mode.value,'mixed');
+  mode.value='node'; mode.change();
+  assert.equal(p.el('web-title').textContent,'nodeTitle');
+  assert.equal(p.state.web.running,false);
+  assert.deepEqual(p.calls,[]);
+  await p.click('web-toggle');
+  assert.equal(mode.disabled,true);
   assert.equal(p.state.php.running,false);
   assert.equal(p.state.mariadb.running,false);
   await p.click('admin-open');
@@ -192,6 +225,8 @@ test('Node only uses web port and DB Admin starts MariaDB only when needed',asyn
   await p.click('php-toggle');
   await p.click('admin-open');
   assert.equal(p.state.web.running,false);
+  assert.equal(mode.disabled,false);
+  assert.equal(mode.value,'node');
   assert.equal(opened,3);
   assert.equal(p.calls.filter(c=>c[0]==='startMaria').length,2);
 });
